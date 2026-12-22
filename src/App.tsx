@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react'
+import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
+import AdminSection, { AdminLayout, AdminLogin } from './admin'
+import { ForgotPassword, Login, ResetPassword, SignUp } from './auth-pages'
+import { BookingDetail, ReviewPage } from './booking-pages'
+import { CheckoutPage, RequestDetail, RequestForm } from './checkout-pages'
+import { DemoProvider, useDemo } from './demo-account'
+import ListingWizard from './listing-wizard'
+import { Header, MobileTabs, Workspace } from './market'
+import PropertyPage from './property-page'
+import { Discover, TravelerGate } from './traveler-discover'
+import { ExperienceDetail, MessagesPage, NotificationsPage } from './traveler-services'
+import ProfileAdapter from './pages/ProfileAdapter'
+import { TravelerProvider } from './traveler-state'
+import { Icon, Toast } from './ui'
+import BrandMark from './brand-mark'
+import Verification from './verification'
+
+const seasons = ['Winter', 'Spring', 'Summer', 'Autumn'] as const
+const districts = ['Galle', 'Matara', 'Hambantota']
+type Season = Lowercase<(typeof seasons)[number]>
+
+function currentSeason(): Season {
+  const month = new Date().getMonth()
+  return month === 11 || month < 2 ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn'
+}
+
+function Brand() {
+  const { account } = useDemo()
+  return (
+    <Link to={account ? '/workspace' : '/login'} className="inline-flex min-h-11 items-center gap-3 rounded-lg" aria-label="Air Visitor home">
+      <BrandMark />
+      <span className="text-[22px] leading-none font-bold tracking-[-.055em]">Air Visitor<span className="text-accent" aria-hidden="true">.</span></span>
+    </Link>
+  )
+}
+
+function Layout() {
+  const [season, setSeason] = useState<Season | ''>('')
+  const { account, mode, toast, setToast } = useDemo()
+  const { pathname, hash } = useLocation()
+  const adminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
+  const mobileTabs = !adminRoute && account?.verification === 'Verified' && mode === 'Traveler'
+  const reserveBar = mobileTabs && /^\/stays\/[^/]+$/.test(pathname)
+  useEffect(() => {
+    const anchor = hash && document.getElementById(hash.slice(1))
+    if (anchor) anchor.scrollIntoView()
+    else window.scrollTo(0, 0)
+    const heading = document.querySelector<HTMLElement>('main h1')
+    if (heading) {
+      heading.focus({ preventScroll: true })
+      document.title = `Air Visitor — ${heading.textContent}`
+    }
+  }, [pathname, hash])
+  useEffect(() => {
+    if (!toast) return
+    const timeout = window.setTimeout(() => setToast(''), 6000)
+    return () => window.clearTimeout(timeout)
+  }, [toast, setToast])
+  return (
+    <div data-season={season || currentSeason()} className="flex min-h-dvh flex-col bg-white text-ink">
+      {!adminRoute && <Header brand={<Brand />} />}
+      <Outlet />
+      <footer className={`mx-auto w-full max-w-[1600px] px-5 sm:px-9 lg:px-12 ${mobileTabs ? 'mb-[calc(64px+env(safe-area-inset-bottom))] lg:mb-0' : ''} ${reserveBar ? 'pb-[76px] lg:pb-0' : ''}`}>
+        <div className="flex min-h-[78px] flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line py-2.5">
+          <div className="flex flex-wrap items-center gap-x-5"><p className="text-sm text-muted">© {new Date().getFullYear()} Air Visitor</p>{!adminRoute && <Link to="/admin/login" className="inline-flex min-h-11 items-center rounded-md text-sm font-bold text-muted hover:underline">Administrator</Link>}</div>
+          <div className="flex items-center gap-2.5">
+            <Icon name="sun" className="size-[18px] text-muted" />
+            <label htmlFor="season" className="text-sm font-medium text-muted">Season preview</label>
+            <div className="relative">
+              <select id="season" value={season} onChange={(event) => setSeason(event.target.value as Season | '')} className="min-h-11 appearance-none rounded-lg border border-line bg-white py-2 pr-8 pl-3 text-sm font-semibold">
+                <option value="">Auto ({currentSeason()})</option>
+                {seasons.map((item) => <option key={item} value={item.toLowerCase()}>{item}</option>)}
+              </select>
+              <Icon name="chevron" className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted" />
+            </div>
+          </div>
+        </div>
+      </footer>
+      {mobileTabs && <MobileTabs />}
+      {toast && <Toast message={toast} onClose={() => setToast('')} offset={reserveBar ? 'reserve' : mobileTabs ? 'tabs' : undefined} />}
+    </div>
+  )
+}
+
+function Coast() {
+  const [imageAvailable, setImageAvailable] = useState(true)
+  return (
+    <aside aria-label="Discover southern Sri Lanka" className="relative isolate flex min-h-[348px] flex-col justify-between overflow-hidden rounded-xl bg-[#294448] text-white shadow-sm sm:min-h-[430px] lg:order-first lg:min-h-[690px] lg:self-stretch">
+      {imageAvailable ? <img src="/dalawella-coast.png" alt="Coconut palms overlooking the rocky Indian Ocean shoreline at Dalawella" onError={() => setImageAvailable(false)} className="absolute inset-0 -z-20 size-full object-cover object-[center_55%]" /> : (
+        <svg aria-hidden="true" viewBox="0 0 640 690" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 -z-20 size-full">
+          <rect width="640" height="690" fill="#446971" />
+          <circle cx="447" cy="170" r="65" fill="#c3bda6" />
+          <path d="M0 350Q115 305 265 366T640 303V690H0Z" fill="#29515a" />
+          <path d="M0 508Q140 443 288 492T640 401V690H0Z" fill="#203d45" />
+        </svg>
+      )}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#101c20]/95 via-[#101c20]/25 to-[#101c20]/10" />
+      <div className="px-6 pt-6 sm:px-9 sm:pt-9 lg:px-11 lg:pt-10">
+        <span className="inline-flex items-center gap-2 rounded-full border border-white/45 bg-[#14262a]/80 px-3.5 py-2 text-[12px] font-bold tracking-[.14em] uppercase">
+          <Icon name="pin" className="size-4" /> Dalawella Beach, Galle
+        </span>
+        {!imageAvailable && <p className="mt-2 text-sm">Coastal photo unavailable</p>}
+      </div>
+      <div className="px-6 pt-10 pb-6 sm:px-9 sm:pb-8 lg:px-11 lg:pb-9">
+        <p className="text-[43px] leading-[1.02] font-bold tracking-[-.065em] sm:text-[54px] xl:text-[68px]">The south is<br />calling.</p>
+        <p className="mt-4 max-w-[365px] text-[15px] leading-relaxed text-white lg:mt-5 lg:text-base">Find a place to stay or welcome travelers to Sri Lanka’s southern coast.</p>
+        <ul className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/40 pt-4 text-[12px] font-bold tracking-[.13em] uppercase lg:mt-8 lg:gap-x-4 lg:pt-5">
+          {districts.map((district, index) => <li key={district} className="flex items-center gap-3 lg:gap-4">{index > 0 && <span aria-hidden="true" className="size-1 rounded-full bg-white" />}{district}</li>)}
+        </ul>
+      </div>
+    </aside>
+  )
+}
+
+function AuthLayout() {
+  return (
+    <main className="mx-auto grid w-full max-w-[1600px] flex-1 items-center gap-x-6 gap-y-8 px-5 pt-4 pb-8 sm:px-9 lg:grid-cols-[1.05fr_1fr] lg:px-12 lg:pt-0 lg:pb-6">
+      <section aria-label="Air Visitor account" className="mx-auto w-full max-w-[438px] lg:py-7"><Outlet /></section>
+      <Coast />
+    </main>
+  )
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <DemoProvider><TravelerProvider><Layout /></TravelerProvider></DemoProvider>,
+    children: [
+      { index: true, element: <Navigate to="/login" replace /> },
+      {
+        Component: AuthLayout,
+        children: [
+          { path: 'login', Component: Login },
+          { path: 'sign-up', Component: SignUp },
+          { path: 'forgot-password', Component: ForgotPassword },
+          { path: 'reset-password', Component: ResetPassword },
+        ],
+      },
+      { path: 'verify', Component: Verification },
+      { path: 'workspace/:section?', Component: Workspace },
+      { path: 'workspace/listings/new', Component: ListingWizard },
+      { path: 'workspace/listings/:id/edit', Component: ListingWizard },
+      { path: 'search', element: <TravelerGate><Discover map /></TravelerGate> },
+      { path: 'stays/:id', element: <TravelerGate><PropertyPage /></TravelerGate> },
+      { path: 'stays/:id/request', element: <TravelerGate><RequestForm /></TravelerGate> },
+      { path: 'requests/:id', element: <TravelerGate><RequestDetail /></TravelerGate> },
+      { path: 'checkout/:id', element: <TravelerGate><CheckoutPage key="checkout" /></TravelerGate> },
+      { path: 'bookings/:id', element: <TravelerGate><BookingDetail /></TravelerGate> },
+      { path: 'bookings/:id/review', element: <TravelerGate><ReviewPage /></TravelerGate> },
+      { path: 'messages/:id', element: <TravelerGate><MessagesPage /></TravelerGate> },
+      { path: 'experiences/:id', element: <TravelerGate><ExperienceDetail /></TravelerGate> },
+      { path: 'notifications', element: <TravelerGate shared><NotificationsPage /></TravelerGate> },
+      { path: 'profile', element: <TravelerGate shared><ProfileAdapter /></TravelerGate> },
+      { path: 'admin/login', Component: AdminLogin },
+      { path: 'admin', Component: AdminLayout, children: [
+        { index: true, element: <Navigate to="/admin/overview" replace /> },
+        { path: ':section/:id?', Component: AdminSection },
+        { path: '*', element: <Navigate to="/admin/overview" replace /> },
+      ] },
+      { path: '*', element: <Navigate to="/login" replace /> },
+    ],
+  },
+])
+
+export default function App() {
+  return <RouterProvider router={router} />
+}
+

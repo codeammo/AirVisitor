@@ -1,0 +1,5 @@
+export const experiences = [
+  { id: "galle-fort", title: "A walk through Galle Fort", town: "Galle Fort", district: "Galle", kind: "Culture", duration: "2 hours", price: 28, host: "Anjali", image: "experience-fort", alt: "Galle Fort Lighthouse beside the ocean", description: "Follow the ramparts, meet local makers, and find a quiet courtyard for tea. Meet at the lighthouse entrance." },
+  { id: "weligama-surf", title: "First waves in Weligama", town: "Weligama", district: "Matara", kind: "Outdoors", duration: "90 minutes", price: 36, host: "Kasun", image: "experience-surf", alt: "Surfboards on the shore of Weligama Bay", description: "Get comfortable in the water with a local surf coach. Meet by the boards at Weligama Bay; equipment is included." },
+  { id: "bundala-wetlands", title: "Dawn at Bundala wetlands", town: "Bundala", district: "Hambantota", kind: "Wildlife", duration: "3 hours", price: 54, host: "Dilani", image: "experience-wetlands", alt: "An elephant and birds in the Bundala wetlands", description: "Watch the wetlands wake up with a local guide. Meet at the park entrance; binoculars are provided, and wildlife sightings aren’t guaranteed." },
+]

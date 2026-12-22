@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1230" width="1000" height="1230"><rect x="0" y="0" width="1000" height="1230" rx="0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5"/>
+<rect x="0" y="0" width="1000" height="10" rx="0" fill="#087E83" stroke="#087E83" stroke-width="1.5"/>
+<text x="40" y="43" text-anchor="start" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#087E83">AIR VISITOR  /  ACTIVITY DIAGRAMS</text>
+<text x="40" y="79" text-anchor="start" font-family="Arial,sans-serif" font-size="27" font-weight="700" fill="#17324D">02  Host listing and inventory</text>
+<text x="40" y="105" text-anchor="start" font-family="Arial,sans-serif" font-size="14" font-weight="400" fill="#456078">Supporting activity flow  ·  Host, platform and moderation</text>
+<polyline points="40,120 960,120" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="500" cy="148" r="10" fill="#17324D"/>
+<polyline points="500,158 500,180" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,180.0 496.3,171.8 503.7,171.8" fill="#456078"/>
+<rect x="320.0" y="180" width="360" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="198" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">HOST</text>
+<text x="500" y="219" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Sign in and switch to Host Mode</text>
+<polyline points="500,244 500,265" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,265.0 496.3,256.8 503.7,256.8" fill="#456078"/>
+<rect x="320.0" y="265" width="360" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="283" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">HOST</text>
+<text x="500" y="304" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Create or edit listing</text>
+<text x="500" y="323" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Set type, price and availability</text>
+<polyline points="500,329 500,350" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,350.0 496.3,341.8 503.7,341.8" fill="#456078"/>
+<polygon points="500,350.0 620.0,392 500,434.0 380.0,392 500,350.0" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="397.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">Publish?</text>
+<polyline points="380,392 195,392 195,430" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="195.0,430.0 191.3,421.8 198.7,421.8" fill="#456078"/>
+<text x="278" y="383" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Save draft</text>
+<rect x="70.0" y="430" width="250" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="195" y="448" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="195" y="469" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Save draft for later</text>
+<polyline points="195,494 195,515" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="195.0,515.0 191.3,506.8 198.7,506.8" fill="#456078"/>
+<circle cx="195" cy="528" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="195" cy="528" r="8" fill="#17324D"/>
+<polyline points="500,434 500,460" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,460.0 496.3,451.8 503.7,451.8" fill="#456078"/>
+<text x="523" y="450" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Yes</text>
+<polygon points="500,460.0 625.0,502 500,544.0 375.0,502 500,460.0" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="498.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">In permitted</text>
+<text x="500" y="515.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">district?</text>
+<polyline points="625,502 835,502 835,545" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="835.0,545.0 831.3,536.8 838.7,536.8" fill="#456078"/>
+<text x="704" y="493" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">No</text>
+<rect x="710.0" y="545" width="250" height="64" rx="12" fill="#FDECE8" stroke="#17324D" stroke-width="1.5"/>
+<text x="835" y="563" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="835" y="584" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Block publication</text>
+<text x="835" y="603" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Request location correction</text>
+<polyline points="835,609 835,635 980,635 980,290 680,290" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="680.0,290.0 688.2,286.3 688.2,293.7" fill="#456078"/>
+<polyline points="500,544 500,570" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,570.0 496.3,561.8 503.7,561.8" fill="#456078"/>
+<text x="520" y="560" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Yes</text>
+<rect x="320.0" y="570" width="360" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="588" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="609" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Publish without prior approval</text>
+<text x="500" y="628" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Make listing discoverable</text>
+<polyline points="500,634 500,660" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,660.0 496.3,651.8 503.7,651.8" fill="#456078"/>
+<rect x="320.0" y="660" width="360" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="678" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">HOST</text>
+<text x="500" y="699" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Manage linked rooms and calendar</text>
+<text x="500" y="718" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Invite co-hosts with permissions</text>
+<polyline points="500,724 500,745" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,745.0 496.3,736.8 503.7,736.8" fill="#456078"/>
+<polygon points="500,745.0 625.0,787 500,829.0 375.0,787 500,745.0" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="783.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">New booking</text>
+<text x="500" y="800.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">or sync block?</text>
+<polyline points="375,787 190,787 190,840" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="190.0,840.0 186.3,831.8 193.7,831.8" fill="#456078"/>
+<text x="275" y="778" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">No</text>
+<rect x="65.0" y="840" width="250" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="190" y="858" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">HOST</text>
+<text x="190" y="879" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Continue managing listing</text>
+<polyline points="190,904 190,926" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="190.0,926.0 186.3,917.8 193.7,917.8" fill="#456078"/>
+<circle cx="190" cy="939" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="190" cy="939" r="8" fill="#17324D"/>
+<polyline points="500,829 500,850" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,850.0 496.3,841.8 503.7,841.8" fill="#456078"/>
+<text x="523" y="842" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Yes</text>
+<rect x="320.0" y="850" width="360" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="868" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="889" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Evaluate linked date blocks</text>
+<text x="500" y="908" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Apply rules by booking type</text>
+<polyline points="500,914 500,935" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,935.0 496.3,926.8 503.7,926.8" fill="#456078"/>
+<rect x="320.0" y="935" width="360" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="953" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="974" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Full blocks rooms; room blocks full</text>
+<text x="500" y="993" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Unbooked rooms stay available</text>
+<polyline points="500,999 500,1020" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,1020.0 496.3,1011.8 503.7,1011.8" fill="#456078"/>
+<rect x="320.0" y="1020" width="360" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="1038" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="1059" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Sync iCal and Google Calendar</text>
+<text x="500" y="1078" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Update availability and audit log</text>
+<polyline points="500,1084 500,1105" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,1105.0 496.3,1096.8 503.7,1096.8" fill="#456078"/>
+<circle cx="500" cy="1118" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="500" cy="1118" r="8" fill="#17324D"/>
+<text x="40" y="1170" text-anchor="start" font-family="Arial,sans-serif" font-size="14" font-weight="400" fill="#456078">Moderation  ·  Administrators may remove inappropriate or reported listings after publication.</text></svg>

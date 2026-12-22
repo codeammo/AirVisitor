@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useDemo } from './demo-account'
+import { dateKey, dateLabel, districts, money } from './traveler-data'
+import { linkButton, StayPhoto } from './traveler-discover'
+import { actions, detailText, formValue, MessageTime, panel, primaryLink, sectionTitle, TextArea, timestamp, TravelerPage } from './traveler-shell'
+import { useTraveler } from './traveler-state'
+import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, Password, selectStyle, StatusBadge } from './ui'
+
+export function MessagesPage() {
+  const { id } = useParams()
+  const traveler = useTraveler()
+  const property = traveler.propertyById(id)
+  const list = traveler.catalog.filter((item) => item.id === id || traveler.conversations.includes(item.id)).sort((a, b) => {
+    const latest = (propertyId: string) => traveler.messages.filter((message) => message.propertyId === propertyId).at(-1)?.at ?? 0
+    return latest(b.id) - latest(a.id)
+  })
+  const chat = traveler.messages.filter((item) => item.propertyId === id)
+  return <TravelerPage title="Messages" description="Ask a host a question before you book, or keep in touch about an existing stay.">
+    <div className="grid items-start gap-4 md:grid-cols-[280px_1fr]">
+      <aside className={`${panel} space-y-2`}><h2 className={sectionTitle}>Conversations</h2>
+        {list.length ? list.map((item) => {
+          const last = traveler.messages.filter((message) => message.propertyId === item.id).at(-1)
+          return <Link key={item.id} to={`/messages/${item.id}`} aria-current={id === item.id ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl p-2.5 hover:bg-icon ${id === item.id ? 'bg-icon ring-1 ring-inset ring-line' : ''}`}><span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-sm font-bold ring-1 ring-line">{item.host[0]}</span><span className="min-w-0"><strong className="block text-sm">{item.host}</strong><span className="block truncate text-sm text-muted">{last ? last.text : item.name}</span></span></Link>
+        }) : <p className={detailText}>Start a conversation from a property page.</p>}
+      </aside>
+      {property ? <section className={`${panel} space-y-4`} aria-label={`Conversation with ${property.host}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><h2 className={sectionTitle}>{property.host}</h2><p className={detailText}>{property.name}</p></div><Link className={linkButton} to={`/stays/${property.id}`}>View stay</Link></div>
+        <div role="log" aria-label="Chat messages" className="max-h-96 min-h-36 space-y-3 overflow-y-auto rounded-lg p-1">
+          {chat.length ? chat.map((item) => <div key={item.id} className={`flex ${item.from === 'you' ? 'justify-end' : ''}`}><div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm ${item.from === 'you' ? 'bg-accent text-on-accent' : 'bg-icon'}`}><p className="font-bold">{item.from === 'you' ? 'You' : property.host}</p><p className="my-1 wrap-break-word whitespace-pre-wrap">{item.text}</p><MessageTime value={item.at} outgoing={item.from === 'you'} /></div></div>) : <p className={detailText}>No messages yet. Say hello to {property.host}.</p>}
+        </div>
+        <form key={property.id} className="space-y-3" onSubmit={(event) => {
+          event.preventDefault()
+          const form = event.currentTarget
+          const text = formValue(new FormData(form), 'message')
+          if (text) { traveler.sendMessage(property.id, text); form.reset(); form.querySelector('textarea')?.focus() }
+        }}>
+          <Field id="chat-message" label="Your message"><TextArea id="chat-message" name="message" rows={2} required placeholder={`Write to ${property.host}…`} /></Field>
+          <div className={actions}><Button type="submit">Send message <Icon name="arrow" className="size-4" /></Button>{chat.some((item) => item.from === 'you') && <Button variant="secondary" onClick={() => traveler.sendMessage(property.id, `Thanks for reaching out! Let me know if there’s anything else you’d like to know about ${property.name}.`, 'host')}>Simulate host reply</Button>}</div>
+        </form>
+      </section> : <div><EmptyState title={id ? 'Conversation not found' : 'Choose a conversation'}>Open a chat from the list or message a host from a stay page.</EmptyState><Link className={`${linkButton} mt-3`} to="/workspace/stays">Explore stays</Link></div>}
+    </div>
+  </TravelerPage>
+}
+
+export function PaymentsPage() {
+  const { transactions } = useTraveler()
+  const { currency } = useDemo()
+  return <TravelerPage title="Payments" description="See demo payment attempts and refunds in your display currency. No money has moved.">
+    {transactions.length ? <ul className="divide-y divide-line rounded-2xl border border-line bg-white shadow-sm">{transactions.map((item) => <li key={item.id} className="grid gap-2 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
+      <div className="min-w-0"><p className="font-bold">{item.title}</p><time className={detailText} dateTime={new Date(item.at).toISOString()}>{timestamp(item.at)}</time></div>
+      <div className="flex flex-wrap items-center gap-3 sm:justify-end"><StatusBadge status={item.status} /><span className="text-sm font-bold">{money(item.total, currency, 2)} {currency}</span></div>
+    </li>)}</ul> : <EmptyState title="No payments yet">Payment attempts and refunds will appear here.</EmptyState>}
+  </TravelerPage>
+}
+
+export function NotificationsPage() {
+  const { notices, markNotices, incomingInvites } = useTraveler()
+  const demo = useDemo()
+  const waiting = incomingInvites.some((invite) => invite.status === 'Pending')
+  const unread = notices.filter((item) => !item.read).length
+  return <TravelerPage title="Notifications" description="Booking updates, payment results, reminders, and host messages.">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className={detailText} role="status">{unread} unread {unread === 1 ? 'update' : 'updates'}</p><Button variant="secondary" disabled={!unread} onClick={markNotices}>Mark all as read</Button></div>
+    {waiting && <div className={`${panel} mb-3 space-y-3`}><StatusBadge status="New invitation" /><h2 className={sectionTitle}>Co-host invitations</h2><p className={detailText}>Review which properties and permissions were shared with you.</p><Link to="/workspace/invitations" className={linkButton}>Review invitations</Link></div>}
+    {notices.length ? <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line shadow-sm">{notices.map((item) => <li key={item.id}><Link to={item.to} onClick={() => demo.setMode('Traveler')} className={`flex min-h-11 items-start gap-3 p-4 hover:bg-icon focus-visible:outline-offset-[-3px] sm:p-5 ${item.read ? 'bg-white' : 'bg-icon/55'}`}><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white"><Icon name="bell" className="size-4" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{item.title}</p>{!item.read && <StatusBadge status="Unread" />}</div><p className={`mt-1 ${detailText}`}>{item.text}</p><time dateTime={new Date(item.at).toISOString()} className={detailText}>{timestamp(item.at)}</time></div><Icon name="arrow" className="mt-2 size-4 shrink-0" /></Link></li>)}</ul> : !waiting && <EmptyState title="You’re all caught up">New updates will appear here.</EmptyState>}
+  </TravelerPage>
+}
+
+export function ProfilePage() {
+  const demo = useDemo()
+  const [confirm, setConfirm] = useState(false)
+  const [profileError, setProfileError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const account = demo.account
+  if (!account) return null
+  return <TravelerPage title="Profile and settings" description="Manage the account you use across Air Visitor modes. Changes apply to this demo session only." eyebrow="Your Air Visitor account">
+    <div className="grid items-start gap-4 md:grid-cols-2">
+      <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Personal information</h2>
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault()
+          const data = new FormData(event.currentTarget)
+          if (!demo.updateProfile(formValue(data, 'name'), formValue(data, 'phone'))) return setProfileError('Enter a name and an unused sample number with 8 to 15 digits.')
+          setProfileError(''); demo.setToast('Profile updated.')
+        }}>
+          <Field id="profile-name" label="Full name"><Input id="profile-name" name="name" defaultValue={account.name} required maxLength={80} /></Field>
+          <Field id="profile-phone" label="Mobile number"><Input id="profile-phone" type="tel" name="phone" defaultValue={account.phone} required /></Field>
+          <Field id="profile-email" label="Sign-in email (read only)"><Input id="profile-email" value={account.email} readOnly /></Field>
+          {profileError && <ErrorState>{profileError}</ErrorState>}<Button type="submit">Save profile</Button>
+        </form>
+      </section>
+      <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Change password</h2>
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault()
+          const form = event.currentTarget
+          const data = new FormData(form)
+          const next = String(data.get('new-password'))
+          if (next !== data.get('confirm-password')) return setPasswordError('The new passwords don’t match.')
+          if (!demo.changePassword(String(data.get('current-password')), next)) return setPasswordError('Check your current password and choose at least 8 characters.')
+          setPasswordError(''); form.reset(); demo.setToast('Demo password updated.')
+        }}>
+          <Password name="current-password" label="Current demo password" /><Password name="new-password" label="New demo password" minLength={8} /><Password name="confirm-password" label="Confirm new password" minLength={8} />
+          {passwordError && <ErrorState>{passwordError}</ErrorState>}<Button type="submit">Update password</Button>
+        </form>
+      </section>
+      <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Preferences and verification</h2>
+        <Field id="profile-currency" label="Preferred currency"><select id="profile-currency" className={`${selectStyle} w-full`} value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value === 'EUR' ? 'EUR' : 'USD')}><option>USD</option><option>EUR</option></select></Field>
+        <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge status={account.verification} /><Link className={linkButton} to="/verify">View verification</Link></div>
+      </section>
+      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Account deletion</h2><p className={detailText}>You can record a deletion request in the demo. No account or data is deleted, and nothing is sent to a server.</p>{account.deletionRequested ? <StatusBadge status="Deletion requested" /> : <Button variant="secondary" onClick={() => setConfirm(true)}>Request account deletion</Button>}</section>
+    </div>
+    {confirm && <Modal title="Request account deletion?" onClose={() => setConfirm(false)}><div className="space-y-4"><Note>This records your request for the current session only.</Note><div className={actions}><Button variant="secondary" onClick={() => setConfirm(false)}>Keep account</Button><Button onClick={() => { demo.requestDeletion(); setConfirm(false); demo.setToast('Demo deletion request recorded.') }}>Confirm request</Button></div></div></Modal>}
+  </TravelerPage>
+}
+
+export function ExperiencesPage() {
+  const [district, setDistrict] = useState('')
+  const [params] = useSearchParams()
+  const { currency } = useDemo()
+  const traveler = useTraveler()
+  const stay = traveler.myTrips.find((trip) => trip.id === params.get('stay') && !trip.cancelled && trip.end > dateKey())
+  const listed = traveler.publicExperiences.filter((item) => !district || item.district === district)
+  return <TravelerPage title="Experiences in the south" description="See a familiar place differently with a local guide. Book on its own or add it to a stay." eyebrow="Explore beyond your stay" back={stay ? { to: `/bookings/${stay.id}`, label: 'Back to stay booking' } : undefined}>
+    {stay && <div className="mb-4"><Note>Choose an experience to add to your stay at {traveler.propertyById(stay.propertyId)?.name}.</Note></div>}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences by district">{['', ...districts].map((item) => <Button key={item} variant={district === item ? 'primary' : 'secondary'} className="!rounded-full" aria-pressed={district === item} onClick={() => setDistrict(item)}>{item || 'All districts'}</Button>)}</div><p className={detailText} role="status">{listed.length} {listed.length === 1 ? 'experience' : 'experiences'}</p></div>
+    {!listed.length && <EmptyState title="No experiences in this district">Try another district or check back later.</EmptyState>}
+    <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {listed.map((item) => {
+        const href = `/experiences/${item.id}${stay ? `?stay=${stay.id}` : ''}`
+        return <article key={item.id} className="overflow-hidden rounded-2xl border border-line shadow-sm">
+          <Link to={href} aria-label={`View ${item.title}`} className="relative block focus-visible:!outline-offset-[-4px]"><StayPhoto photo={item.photo} className="aspect-[1.5] object-[center_48%]" /><span className="absolute top-3 left-3 rounded-full bg-white px-3 py-1.5 text-xs font-bold">{item.kind}</span></Link>
+          <div className="space-y-3 p-4 sm:p-5"><p className={`${detailText} flex items-center gap-2`}><Icon name="pin" className="size-4" />{item.town}, {item.district} · {item.duration}</p><h2 className={sectionTitle}><Link className="hover:underline" to={href}>{item.title}</Link></h2><p className={detailText}>{item.description}</p><div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><p className="text-sm"><strong className="text-base">{money(item.usd, currency)}</strong> / person</p><Link className={linkButton} to={href}>View experience <Icon name="arrow" className="size-4" /></Link></div></div>
+        </article>
+      })}
+    </div>
+  </TravelerPage>
+}
+
+export function ExperienceDetail() {
+  const { id } = useParams()
+  const [params] = useSearchParams()
+  const traveler = useTraveler()
+  const { currency } = useDemo()
+  const navigate = useNavigate()
+  const [linked, setLinked] = useState(params.get('stay') ?? '')
+  const [error, setError] = useState('')
+  const upcoming = traveler.myTrips.filter((trip) => !trip.cancelled && trip.end > dateKey())
+  const trip = upcoming.find((entry) => entry.id === linked)
+  const item = traveler.publicExperiences.find((entry) => entry.id === id)
+  if (!item) return <TravelerPage title="Experience unavailable" description="This experience isn’t accepting new bookings. Existing reservations are still in My bookings."><Link to="/workspace/experiences" className={linkButton}>Browse experiences</Link></TravelerPage>
+  const min = trip && trip.start > dateKey() ? trip.start : dateKey()
+  return <TravelerPage title={item.title} description={`${item.town}, ${item.district} · ${item.duration} · Hosted by ${item.host}`} eyebrow={`${item.kind} · Southern Province`} back={{ to: `/workspace/experiences${params.get('stay') ? `?stay=${params.get('stay')}` : ''}`, label: 'Back to experiences' }}>
+    <div className="grid items-start gap-5 md:grid-cols-[1.25fr_1fr]">
+      <article className="overflow-hidden rounded-2xl border border-line shadow-sm"><StayPhoto key={item.id} photo={item.photo} className="aspect-[1.4] object-[center_45%]" /><div className="space-y-3 p-5"><h2 className={sectionTitle}>What you’ll do</h2><p className={detailText}>{item.description}</p><p className={detailText}>Small groups · Up to {item.max} participants</p></div></article>
+      <form className={`${panel} space-y-4`} onSubmit={(event) => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        const choice = { experienceId: item.id, day: formValue(data, 'day'), guests: Number(formValue(data, 'guests')), tripId: trip?.id }
+        if (!traveler.validExperience(choice)) return setError('Choose a valid date and group size. For a linked stay, the experience must fall within your booking dates.')
+        const checkout = traveler.createDraft(undefined, choice)
+        if (checkout) navigate(`/checkout/${checkout}`)
+      }}>
+        <h2 className={sectionTitle}>Book this experience</h2><p className={detailText}><strong className="text-lg text-ink">{money(item.usd, currency)}</strong> / person</p>
+        <Field id="experience-stay" label="Booking type"><select id="experience-stay" className={`${selectStyle} w-full`} value={trip?.id ?? ''} onChange={(event) => { setLinked(event.target.value); setError('') }}><option value="">Book on its own</option>{upcoming.map((entry) => <option key={entry.id} value={entry.id}>Add to {traveler.propertyById(entry.propertyId)?.name} · {dateLabel(entry.start)}</option>)}</select></Field>
+        <Field id="experience-date" label="Date"><Input key={trip?.id ?? 'standalone'} id="experience-date" name="day" type="date" min={min} max={trip?.end} defaultValue={min} required /></Field>
+        <Field id="experience-guests" label="Participants"><Input id="experience-guests" name="guests" type="number" min={1} max={Math.min(item.max, trip?.guests ?? Infinity)} defaultValue={1} required /></Field>
+        {error && <ErrorState>{error}</ErrorState>}<Button type="submit" className="w-full">Continue to checkout <Icon name="arrow" className="size-4" /></Button>
+      </form>
+    </div>
+  </TravelerPage>
+}

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1230" width="1000" height="1230"><rect x="0" y="0" width="1000" height="1230" rx="0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5"/>
+<rect x="0" y="0" width="1000" height="10" rx="0" fill="#087E83" stroke="#087E83" stroke-width="1.5"/>
+<text x="40" y="43" text-anchor="start" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#087E83">AIR VISITOR  /  ACTIVITY DIAGRAMS</text>
+<text x="40" y="79" text-anchor="start" font-family="Arial,sans-serif" font-size="27" font-weight="700" fill="#17324D">03  Verification and administration</text>
+<text x="40" y="105" text-anchor="start" font-family="Arial,sans-serif" font-size="14" font-weight="400" fill="#456078">Supporting activity flow  ·  User, platform and administrator</text>
+<polyline points="40,120 960,120" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="500" cy="148" r="10" fill="#17324D"/>
+<polyline points="500,158 500,180" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,180.0 496.3,171.8 503.7,171.8" fill="#456078"/>
+<rect x="315.0" y="180" width="370" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="198" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">USER</text>
+<text x="500" y="219" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Submit NIC or Passport, mobile</text>
+<text x="500" y="238" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">and selfie / face identification</text>
+<polyline points="500,244 500,265" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,265.0 496.3,256.8 503.7,256.8" fill="#456078"/>
+<rect x="315.0" y="265" width="370" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="283" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="304" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Run automated identity</text>
+<text x="500" y="323" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">and facial matching checks</text>
+<polyline points="500,329 500,350" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,350.0 496.3,341.8 503.7,341.8" fill="#456078"/>
+<polygon points="500,350.0 625.0,392 500,434.0 375.0,392 500,350.0" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="388.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">Flagged or</text>
+<text x="500" y="405.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">escalated?</text>
+<polyline points="625,392 835,392 835,430" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="835.0,430.0 831.3,421.8 838.7,421.8" fill="#456078"/>
+<text x="709" y="383" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Yes</text>
+<rect x="710.0" y="430" width="250" height="64" rx="12" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="835" y="448" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">ADMINISTRATOR</text>
+<text x="835" y="469" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Review submission</text>
+<text x="835" y="488" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Approve or reject</text>
+<polyline points="835,494 835,530 500,530" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,530.0 508.2,526.3 508.2,533.7" fill="#456078"/>
+<polyline points="500,434 500,530" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,530.0 496.3,521.8 503.7,521.8" fill="#456078"/>
+<text x="520" y="468" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">No</text>
+<polyline points="500,530 500,555" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,555.0 496.3,546.8 503.7,546.8" fill="#456078"/>
+<polygon points="500,555.0 625.0,597 500,639.0 375.0,597 500,555.0" fill="#FFF2D6" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="593.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">Verification</text>
+<text x="500" y="610.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#17324D">approved?</text>
+<polyline points="625,597 835,597 835,640" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="835.0,640.0 831.3,631.8 838.7,631.8" fill="#456078"/>
+<text x="708" y="588" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">No</text>
+<rect x="710.0" y="640" width="250" height="64" rx="12" fill="#FDECE8" stroke="#17324D" stroke-width="1.5"/>
+<text x="835" y="658" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="835" y="679" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Record rejection</text>
+<text x="835" y="698" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Notify user of outcome</text>
+<polyline points="835,704 835,730" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="835.0,730.0 831.3,721.8 838.7,721.8" fill="#456078"/>
+<circle cx="835" cy="743" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="835" cy="743" r="8" fill="#17324D"/>
+<polyline points="500,639 500,665" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,665.0 496.3,656.8 503.7,656.8" fill="#456078"/>
+<text x="520" y="656" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#087E83">Yes</text>
+<rect x="315.0" y="665" width="370" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="683" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="704" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Store encrypted verification</text>
+<text x="500" y="723" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Restrict access to sensitive data</text>
+<polyline points="500,729 500,750" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,750.0 496.3,741.8 503.7,741.8" fill="#456078"/>
+<rect x="315.0" y="750" width="370" height="64" rx="12" fill="#E6F5F0" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="768" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">PLATFORM</text>
+<text x="500" y="789" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Record verification outcome</text>
+<text x="500" y="808" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Continue authorized activity</text>
+<polyline points="500,814 500,840" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,840.0 496.3,831.8 503.7,831.8" fill="#456078"/>
+<circle cx="500" cy="853" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="500" cy="853" r="8" fill="#17324D"/>
+<text x="40" y="925" text-anchor="start" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#17324D">Other administrator activities</text>
+<rect x="55.0" y="950" width="270" height="70" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="190" y="968" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">ADMINISTRATOR</text>
+<text x="190" y="989" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Manage account status</text>
+<text x="190" y="1008" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Suspend or deactivate</text>
+<rect x="365.0" y="950" width="270" height="70" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="968" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">ADMINISTRATOR</text>
+<text x="500" y="989" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Review reported listings</text>
+<text x="500" y="1008" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Remove when appropriate</text>
+<rect x="675.0" y="950" width="270" height="70" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="810" y="968" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">ADMINISTRATOR</text>
+<text x="810" y="989" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Handle disputes</text>
+<text x="810" y="1008" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">and complaints</text>
+<polyline points="190,1020 190,1050 500,1050" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polyline points="500,1020 500,1050" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polyline points="810,1020 810,1050 500,1050" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polyline points="500,1050 500,1070" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,1070.0 496.3,1061.8 503.7,1061.8" fill="#456078"/>
+<rect x="315.0" y="1070" width="370" height="64" rx="12" fill="#EAF3FC" stroke="#17324D" stroke-width="1.5"/>
+<text x="500" y="1088" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#087E83">ADMINISTRATOR</text>
+<text x="500" y="1109" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Generate basic reports</text>
+<text x="500" y="1128" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#17324D">Monitor platform activity</text>
+<polyline points="500,1134 500,1150" fill="none" stroke="#456078" stroke-width="1.7" stroke-linejoin="round"/>
+<polygon points="500.0,1150.0 496.3,1141.8 503.7,1141.8" fill="#456078"/>
+<circle cx="500" cy="1163" r="13" fill="white" stroke="#17324D" stroke-width="2"/><circle cx="500" cy="1163" r="8" fill="#17324D"/></svg>

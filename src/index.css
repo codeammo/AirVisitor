@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'DejaVu Sans';
+  src: local('DejaVu Sans'), url('/fonts/DejaVuSans.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DejaVu Sans';
+  src: local('DejaVu Sans Bold'), url('/fonts/DejaVuSans-Bold.ttf') format('truetype');
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+@theme static {
+  --font-sans: 'DejaVu Sans', Verdana, sans-serif;
+  --color-winter: #426ab3;
+  --color-spring: #46ba7c;
+  --color-summer: #ffcb04;
+  --color-autumn: #f37032;
+  --color-ink: #252536;
+  --color-icon: #eff9fe;
+  --color-muted: #546075;
+  --color-line: #e0e6ef;
+  --color-accent: var(--color-winter);
+  --color-on-accent: #ffffff;
+}
+
+@layer base {
+  [data-season='winter'] {
+    --color-accent: var(--color-winter);
+    --color-on-accent: #ffffff;
+  }
+
+  [data-season='spring'] {
+    --color-accent: #3aaa72;
+    --color-on-accent: #ffffff;
+  }
+
+  [data-season='summer'] {
+    --color-accent: #e8b800;
+    --color-on-accent: #ffffff;
+  }
+
+  [data-season='autumn'] {
+    --color-accent: #e4652b;
+    --color-on-accent: #ffffff;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Minimal type: regular weight, hierarchy from size and shade.
+   Unlayered on purpose so it overrides Tailwind utilities. */
+:root {
+  --text-strong: #34344a; /* headings */
+  --text-body: #4d5267;
+  --text-soft: #6b7588;   /* secondary */
+}
+.text-ink { color: var(--text-body); }
+.text-muted { color: var(--text-soft); }
+.text-on-accent { color: var(--color-on-accent); }
+:is(h1, h2, h3), main h1, main h2, main h3 { color: var(--text-strong); }
+[data-season] :is(h1, h2, h3, h4, h5, h6) { color: var(--color-accent); }
+[data-season] .bg-accent :is(h1, h2, h3, h4, h5, h6) { color: var(--color-on-accent); }
+[data-season] .map-explore-banner h2 { color: #fff; }
+.font-bold, .font-semibold, .font-medium, strong, b, th { font-weight: 400; }
+:is(h1, h2, h3)[class*='tracking-'] { letter-spacing: -0.02em; }
+a[aria-label='Air Visitor home'] .font-bold { font-weight: 700; color: var(--text-strong); }
+h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
+
+.booking-fields label { font-size: 0.8125rem; color: var(--text-body); }
+.booking-fields input, .booking-fields select {
+  min-width: 0;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+.booking-fields > div > div:first-child { margin-bottom: 0.375rem; }
+.booking-option { border-color: var(--color-line); background: #fff; }
+.booking-option[data-selected="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 7%, white);
+}
+.booking-option[data-blocked="true"] { background: #f8fafc; }

@@ -1,0 +1,14 @@
+{
+  "description": "Browse and book accommodations with ease, helping travelers find and reserve stays that fit their plans.",
+  "robots": {
+    "index": false
+  },
+  "icons": {
+    "icon": "/images/air-visitor-logo.png?v=3"
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
+
