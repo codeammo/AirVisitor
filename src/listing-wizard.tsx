@@ -1,24 +1,48 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useDemo } from './demo-account'
-import { allowedDistrict, emptyListing, listingIssues, mapAnchors, propertyTypes, samplePhotos, unitRows, type HostListing, type ListingInput } from './host-data'
+import { emptyListing, mapAnchors, propertyTypes, samplePhotos, unitRows, type HostListing, type ListingInput } from './host-data'
+import ListingPropertyIcon from './listing-property-icon'
 import { NoPermission } from './host-management'
-import { HostListings } from './host-workspace'
 import SouthernMap, { fullMap } from './southern-map'
 import { dateKey, dateLabel, districts, money, refundRule, type Room } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
-import { actions, detailText, panel, sectionTitle, TextArea, TravelerPage } from './traveler-shell'
+import { actions, detailText, sectionTitle, TextArea, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
-import { Button, ErrorState, Field, Icon, Input, Note, selectStyle, StatusBadge } from './ui'
+import { Button, ErrorState, Field, Icon, Input, Note, selectStyle } from './ui'
 
-const steps = ['Property & location', 'Photos & description', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
+const steps = ['Property details', 'Photos', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
 const sections = [
-  ['Listing details', 'Location'],
-  ['Photos', 'Description'],
+  ['Property type', 'Listing details', 'Location'],
+  ['Photos'],
   ['Amenities', 'House rules'],
   ['Full property', 'Rooms'],
   ['Availability', 'Refund policy'],
   ['Listing preview', 'Publish checklist'],
+]
+const prompts = [
+  [
+    ['What kind of place are you hosting?', 'Choose the property type that best describes your place.'],
+    ['Tell us about your place', 'Give your listing a name and introduce it to guests.'],
+    ['Where is your property?', 'Choose a district and click the map to mark the approximate location.'],
+  ],
+  [['Show guests your property', 'Add photos of the rooms, exterior, and details that make your stay unique.']],
+  [
+    ['What amenities are available?', 'Select everything guests can use during their stay.'],
+    ['Set your house rules', 'Share the essentials guests should know before booking.'],
+  ],
+  [
+    ['How can guests book your place?', 'Choose how guests book and set your full-property price.'],
+    ['Add individual rooms', 'Offer rooms separately or alongside the full property.'],
+  ],
+  [
+    ['When can guests stay?', 'Set the first available night for your listing.'],
+    ['Choose a refund policy', 'Set the refund window for guests who cancel.'],
+  ],
+  [
+    ['Review your listing', 'Take a look at how your property details come together.'],
+    ['Ready to publish?', 'Publish your demo listing or save it as a draft for later.'],
+  ],
 ]
 const amenities = ['Wi-Fi', 'Air conditioning', 'Kitchen', 'Pool', 'Free parking', 'Beach access', 'Garden terrace', 'Ocean view', 'Workspace', 'Breakfast']
 const listingBack = { to: '/workspace/listings', label: 'Back to listings' }
@@ -38,27 +62,19 @@ function UnitInputs({ id, guests, usd, update }: { id: string; guests: number; u
   </div>
 }
 
-function ListingDialog({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
+function ListingPage({ children, onSave, reading, editing, backTo }: { children: ReactNode; onSave: () => void; reading: boolean; editing: boolean; backTo: string }) {
   const navigate = useNavigate()
-  const close = () => navigate(listingBack.to, { replace: true })
-  useEffect(() => {
-    const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-  return <>
-    <HostListings />
-    <dialog ref={ref} aria-labelledby="listing-dialog-title" onCancel={(event) => { event.preventDefault(); close() }}
-      className="fixed inset-0 m-auto h-[95dvh] max-h-none w-[95vw] max-w-none overflow-hidden rounded-2xl border border-line bg-white p-4 text-ink shadow-xl backdrop:bg-ink/45 open:flex open:flex-col sm:p-6">
-      <div className="mb-4 flex shrink-0 items-start justify-between gap-3 border-b border-line pb-4">
-        <div><p className="text-sm text-muted">Host workspace · Listing editor</p><h1 id="listing-dialog-title" className="mt-1 text-2xl font-bold">Create a listing</h1>
-          <p className="mt-1 text-sm text-muted">Set up your stay step by step. Save a draft or publish when ready.</p></div>
-        <Button variant="quiet" aria-label="Close listing editor" onClick={close} className="shrink-0 !px-3"><Icon name="close" className="size-5" /></Button>
-      </div>
+  const close = () => navigate(backTo, { replace: true })
+  return <main className="listing-flow flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-white text-ink">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3 sm:px-9">
+        <div className="flex items-center gap-3">
+          <button type="button" aria-label="Close listing editor" onClick={close} className="grid size-11 cursor-pointer place-items-center rounded-full border border-line text-ink hover:bg-icon"><Icon name="close" className="size-5" /></button>
+          <h1 id="listing-page-title" className="text-base font-semibold text-ink">{editing ? 'Edit listing' : 'Create a listing'}</h1>
+        </div>
+        <button type="button" disabled={reading} onClick={onSave} className="min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold text-ink underline underline-offset-4 hover:bg-icon disabled:opacity-50">Save & exit</button>
+      </header>
       {children}
-    </dialog>
-  </>
+  </main>
 }
 
 function Wizard({ existing }: { existing?: HostListing }) {
@@ -71,16 +87,14 @@ function Wizard({ existing }: { existing?: HostListing }) {
   const [substep, setSubstep] = useState(0)
   const [error, setError] = useState('')
   const [photoError, setPhotoError] = useState('')
+  const [amenityDraft, setAmenityDraft] = useState('')
+  const [dragging, setDragging] = useState(false)
   const [reading, setReading] = useState(false)
   const [camera, setCamera] = useState(fullMap)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const shouldFocus = useRef(false)
-  const errors = listingIssues(input)
   const locationPins = mapAnchors.filter((pin) => pin.district === input.district)
-  const currentPin = locationPins.find((pin) => input.x === pin.x && input.y === pin.y)
-  const savedPin = allowedDistrict(input.district) && input.x && input.y && !currentPin ? { id: 'saved-pin', label: 'Current pin', x: input.x, y: input.y } : null
-  const pins = [...locationPins, ...(savedPin ? [savedPin] : [])]
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
     if (shouldFocus.current) heading.current?.focus({ preventScroll: true })
@@ -90,18 +104,24 @@ function Wizard({ existing }: { existing?: HostListing }) {
   function nextSection() { if (substep < sections[step].length - 1) go(step, substep + 1); else if (step < steps.length - 1) go(step + 1) }
   function previousSection() { if (substep > 0) go(step, substep - 1); else if (step > 0) go(step - 1, sections[step - 1].length - 1) }
   function save(publish: boolean) {
-    const issue = traveler.saveListing(existing?.id, input, publish)
+    const issue = traveler.saveListing(existing?.id, input, publish, { skipListingValidation: true })
     if (issue) { setError(issue); return }
     navigate(back.to, { replace: !existing })
   }
-  function pin(id: string) {
-    const point = locationPins.find((entry) => entry.id === id)
-    if (point) change({ x: point.x, y: point.y, town: input.town.trim() || point.label })
+  function pickLocation(point: { x: number; y: number }) {
+    const candidates = locationPins.length ? locationPins : mapAnchors
+    const nearest = [...candidates].sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))[0]
+    change({ ...point, district: input.district || nearest.district, town: input.town.trim() || nearest.label })
+  }
+  function addAmenity() {
+    const name = amenityDraft.trim()
+    if (name && ![...amenities, ...input.amenities].some((item) => item.toLowerCase() === name.toLowerCase())) change({ amenities: [...input.amenities, name] })
+    setAmenityDraft('')
   }
   function editRoom(id: string, partial: Partial<Room>) {
     change({ rooms: input.rooms.map((room) => room.id === id ? { ...room, ...partial } : room) })
   }
-  async function upload(files: FileList | null) {
+  async function upload(files: FileList | File[] | null) {
     if (!files?.length) return
     setPhotoError('')
     const images = Array.from(files)
@@ -115,54 +135,62 @@ function Wizard({ existing }: { existing?: HostListing }) {
     finally { setReading(false) }
   }
   const content = <>
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <nav className="shrink-0 overflow-x-auto" aria-label="Listing wizard steps">
-        <ol className="flex min-w-max gap-2 lg:grid lg:min-w-0 lg:grid-cols-6">{steps.map((item, index) => <li key={item}>
-          <button type="button" aria-current={step === index ? 'step' : undefined} onClick={() => go(index)}
-            className={`flex h-full min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold sm:text-sm ${step === index ? 'border-accent bg-accent text-on-accent' : 'border-line hover:bg-icon'}`}>
-            <span className="grid size-6 shrink-0 place-items-center rounded-full border border-current text-xs">{index + 1}</span>{item}
-          </button>
-        </li>)}</ol>
-      </nav>
-      <section className={`${panel} flex min-h-0 flex-1 flex-col gap-4`} aria-labelledby="wizard-step-heading">
-        <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-line pb-3"><div><p className={detailText}>Step {step + 1} of {steps.length}</p><h2 id="wizard-step-heading" tabIndex={-1} ref={heading} className="text-xl font-bold tracking-tight sm:text-2xl">{steps[step]}</h2></div><StatusBadge status={existing?.working ? 'Unpublished changes' : existing?.status ?? 'New listing'} /></div>
-        <nav className="shrink-0" aria-label="Sections in this step"><div className="flex flex-wrap gap-2">{sections[step].map((item, index) =>
-          <button key={item} type="button" aria-current={substep === index ? 'step' : undefined} onClick={() => go(step, index)}
-            className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold sm:text-sm ${substep === index ? 'border-accent text-accent' : 'border-line text-muted hover:bg-icon'}`}>{item}</button>)}</div></nav>
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-4xl space-y-4 pb-2">
+    <div className="listing-wizard flex min-h-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-labelledby="wizard-step-heading">
+        <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-9 sm:py-10">
+        <div className={`mx-auto my-auto w-full space-y-7 pb-2 ${step === 0 && substep === 1 ? 'max-w-[1040px]' : 'max-w-[760px]'}`}>
+        {!(step === 0 && substep === 1) && <div className="space-y-2">
+          <h2 id="wizard-step-heading" tabIndex={-1} ref={heading} className="wizard-flow-title">{prompts[step][substep][0]}</h2>
+          <p className="wizard-flow-description">{prompts[step][substep][1]}</p>
+        </div>}
         {step === 0 && substep === 0 && <div className="space-y-4">
-          <Field id="listing-name" label="Listing name"><Input id="listing-name" maxLength={90} value={input.name} onChange={(event) => change({ name: event.target.value })} placeholder="e.g. Polhena Courtyard Retreat" /></Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="listing-type" label="Property type"><select className={`${selectStyle} w-full`} id="listing-type" value={input.propertyType} onChange={(event) => change({ propertyType: event.target.value })}>{propertyTypes.map((kind) => <option key={kind}>{kind}</option>)}</select></Field>
-            <Field id="listing-mode" label="How guests book"><select className={`${selectStyle} w-full`} id="listing-mode" value={input.bookingMode ?? 'instant'} onChange={(event) => change({ bookingMode: event.target.value === 'request' ? 'request' : undefined })}><option value="instant">Instant Book</option><option value="request">Request to Book</option></select></Field>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Property type">
+            {propertyTypes.map((kind) => <button key={kind} type="button" aria-pressed={input.propertyType === kind} onClick={() => change({ propertyType: kind })}
+                  className={`wizard-choice flex min-h-[112px] cursor-pointer flex-col items-start justify-center gap-2 rounded-xl border px-5 py-3 text-left text-base ${input.propertyType === kind ? 'text-ink' : 'border-line bg-white text-ink hover:border-muted'}`}>
+              <ListingPropertyIcon type={kind} />{kind}
+            </button>)}
           </div>
         </div>}
-        {step === 0 && substep === 1 && <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="listing-district" label="District"><select className={`${selectStyle} w-full`} id="listing-district" value={input.district} onChange={(event) => { change({ district: event.target.value, town: '', x: 0, y: 0 }); setCamera(fullMap) }}><option value="">Select a district</option>{districts.map((item) => <option key={item}>{item}</option>)}<option value="Outside Southern Province">Outside Galle, Matara, and Hambantota</option></select></Field>
-            <Field id="listing-town" label="Town or neighborhood"><Input id="listing-town" maxLength={70} value={input.town} onChange={(event) => change({ town: event.target.value })} /></Field>
+        {step === 0 && substep === 1 && <div className="grid items-start gap-5 md:grid-cols-[.85fr_1fr]">
+          <img src={`${import.meta.env.BASE_URL}listing-property.jpg`} alt="Sunlit property exterior" className="h-52 w-full rounded-xl object-cover object-[70%_center] md:h-full md:min-h-[300px]" />
+          <div className="space-y-4">
+            <div className="space-y-2"><h2 id="wizard-step-heading" tabIndex={-1} ref={heading} className="wizard-flow-title">{prompts[step][substep][0]}</h2><p className="wizard-flow-description">{prompts[step][substep][1]}</p></div>
+            <Field id="listing-name" label="Property listing name"><Input id="listing-name" maxLength={90} value={input.name} onChange={(event) => change({ name: event.target.value })} placeholder="e.g. Polhena Courtyard Retreat" /></Field>
+            <Field id="listing-description" label="Description"><TextArea id="listing-description" value={input.description} onChange={(event) => change({ description: event.target.value })} placeholder="What makes your place special?" /></Field>
           </div>
-          {input.district && !allowedDistrict(input.district) && <ErrorState>Air Visitor only publishes stays in Galle, Matara, and Hambantota. You can save this listing as a draft, but you can’t publish it outside those districts.</ErrorState>}
-          {allowedDistrict(input.district) && <><Field id="listing-pin" label="Approximate map pin"><select id="listing-pin" value={currentPin?.id ?? (savedPin ? 'saved-pin' : '')} className={`${selectStyle} w-full`} onChange={(event) => { if (event.target.value) pin(event.target.value); else change({ x: 0, y: 0 }) }}><option value="">Choose a nearby landmark</option>{pins.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></Field><SouthernMap camera={camera} onCamera={setCamera} pins={pins.filter((item) => item.id === (currentPin?.id ?? savedPin?.id)).map((item) => ({ ...item, caption: `Approximate pin near ${item.label}` }))} className="min-h-[245px]" /></>}
+        </div>}
+        {step === 0 && substep === 2 && <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="listing-district" label="District"><select className={`${selectStyle} w-full`} id="listing-district" value={input.district} onChange={(event) => { change({ district: event.target.value, town: '', x: 0, y: 0 }); setCamera(fullMap) }}><option value="">Select a district</option>{districts.map((item) => <option key={item}>{item}</option>)}</select></Field>
+            <Field id="listing-town" label="Town or neighborhood"><Input id="listing-town" maxLength={70} value={input.town} onChange={(event) => change({ town: event.target.value })} placeholder="e.g. Mirissa" /></Field>
+          </div>
+          <SouthernMap camera={camera} onCamera={setCamera} onPick={pickLocation} pins={input.x || input.y ? [{ id: 'listing-pin', x: input.x, y: input.y, label: 'Selected location', caption: 'Selected listing location' }] : []} className="min-h-[260px] sm:min-h-[320px]" />
+          <p className="wizard-hint">{input.x || input.y ? 'Location marked. Click again to move the pin.' : 'Click anywhere on the map to place a pin. Drag to pan.'}</p>
         </div>}
         {step === 1 && substep === 0 && <div className="space-y-4">
-          <Field id="listing-photos" label={`Upload photos (${input.photos.length}/${photoLimit})`}><Input id="listing-photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="py-2 text-sm file:mr-2 file:rounded-lg file:bg-icon file:px-2 file:py-1" disabled={reading || input.photos.length >= photoLimit} onChange={(event) => { void upload(event.target.files); event.target.value = '' }} /></Field>
-          <p className={detailText}>Photos stay in this session. The first photo is the cover.</p>
+          <label htmlFor="listing-photos" onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); if (!reading && input.photos.length < photoLimit) void upload(event.dataTransfer.files) }}
+            className={`relative flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center focus-within:outline-2 focus-within:outline-accent ${dragging ? 'border-accent bg-accent/5' : 'border-line bg-[#f8fafc]'}`}>
+            <Icon name="camera" className="size-7 text-accent" /><span className="text-sm text-ink">Drop property photos here or <span className="text-accent underline">browse files</span></span>
+            <span className="text-xs text-muted">JPEG, PNG or WebP · Up to {photoLimit} photos · 3 MB each</span>
+            <input id="listing-photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={reading || input.photos.length >= photoLimit} onChange={(event) => { void upload(event.target.files); event.target.value = '' }} />
+          </label>
+          <p className="wizard-hint">{input.photos.length}/{photoLimit} photos · The first photo is the cover.</p>
           {reading && <p role="status" className={detailText}>Reading photos…</p>}{photoError && <ErrorState>{photoError}</ErrorState>}
           <div className={actions}>{samplePhotos.slice(0, 4).map((photo, index) => <Button key={photo.src} variant="secondary" disabled={reading || input.photos.length >= photoLimit || input.photos.some((entry) => entry.src === photo.src)} onClick={() => change({ photos: [...input.photos, photo] })}>Add sample {index + 1}</Button>)}</div>
           {input.photos.length > 0 && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{input.photos.map((photo, index) => <li key={`${photo.src.slice(0, 80)}-${index}`} className="min-w-0 overflow-hidden rounded-xl border border-line"><StayPhoto photo={photo} className="aspect-[1.3]" /><div className={actions}><Button variant="quiet" aria-label={`Remove photo ${index + 1}`} onClick={() => change({ photos: input.photos.filter((_, position) => position !== index) })}>Remove</Button>{index > 0 && <Button variant="quiet" aria-label={`Make photo ${index + 1} the cover`} onClick={() => change({ photos: [photo, ...input.photos.filter((_, position) => position !== index)] })}>Make cover</Button>}</div></li>)}</ul>}
         </div>}
-        {step === 1 && substep === 1 && <div className="space-y-4">
-          <Field id="listing-description" label="Description"><TextArea id="listing-description" value={input.description} onChange={(event) => change({ description: event.target.value })} placeholder="What makes this stay special?" /></Field>
-        </div>}
         {step === 2 && substep === 0 && <div className="space-y-4">
-          <fieldset><legend className="mb-2 text-sm font-bold">Amenities</legend><div className="grid gap-2 sm:grid-cols-2">{[...new Set([...amenities, ...input.amenities])].map((item) => <label key={item} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={input.amenities.includes(item)} onChange={() => change({ amenities: input.amenities.includes(item) ? input.amenities.filter((value) => value !== item) : [...input.amenities, item] })} />{item}</label>)}</div></fieldset>
+          <fieldset><legend className="sr-only">Amenities</legend><div className="grid gap-2 sm:grid-cols-2">{[...new Set([...amenities, ...input.amenities])].map((item) => <label key={item} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={input.amenities.includes(item)} onChange={() => change({ amenities: input.amenities.includes(item) ? input.amenities.filter((value) => value !== item) : [...input.amenities, item] })} />{item}</label>)}</div></fieldset>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); addAmenity() }}>
+            <div className="min-w-48 flex-1"><Field id="custom-amenity" label="Add an amenity"><Input id="custom-amenity" value={amenityDraft} maxLength={50} onChange={(event) => setAmenityDraft(event.target.value)} placeholder="e.g. Outdoor shower" /></Field></div>
+            <Button type="submit" variant="secondary">Add amenity</Button>
+          </form>
         </div>}
         {step === 2 && substep === 1 && <div className="space-y-4">
           <Field id="listing-rules" label="House rules"><TextArea id="listing-rules" value={input.houseRules ?? ''} onChange={(event) => change({ houseRules: event.target.value })} placeholder="Include check-in and check-out times, quiet hours, and any restrictions." /></Field>
         </div>}
         {step === 3 && <div className="space-y-4">
+          {substep === 0 && <Field id="listing-mode" label="How guests book"><select className={`${selectStyle} w-full`} id="listing-mode" value={input.bookingMode ?? 'instant'} onChange={(event) => change({ bookingMode: event.target.value === 'request' ? 'request' : undefined })}><option value="instant">Instant Book</option><option value="request">Request to Book</option></select></Field>}
           <Note>Offer the full property, individual rooms, or both. Linked options share availability: a room booking blocks the full property, and a full-property booking blocks all rooms.</Note>
           {substep === 0 && <div className="space-y-3 rounded-xl border border-line p-3"><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold"><input type="checkbox" className="size-4 accent-accent" checked={Boolean(input.whole)} onChange={(event) => change({ whole: event.target.checked ? existing?.input.whole ?? { guests: 2, usd: 100 } : undefined })} />Offer the full property</label>
             {input.whole && <UnitInputs id="listing-whole" {...input.whole} update={(whole) => change({ whole })} />}
@@ -188,19 +216,30 @@ function Wizard({ existing }: { existing?: HostListing }) {
           <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Booking options</h4><ul className="mt-2 space-y-1 text-sm">{unitRows(input).map((unit) => <li key={unit.id}>{unit.name || 'Unnamed room'} · {unit.guests} guests · {money(unit.usd, currency, 2)}/night</li>)}</ul><p className={`mt-2 ${detailText}`}>{input.availableFrom ? `Available from ${dateLabel(input.availableFrom)}` : 'Available starting today'}</p></div><div className="space-y-2 rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Amenities and rules</h4><p className={detailText}>{input.amenities.join(', ') || 'No amenities selected'}</p><p className={`wrap-break-word whitespace-pre-wrap ${detailText}`}>{input.houseRules || 'No house rules yet.'}</p><p className={detailText}>{refundRule(input)}</p></div></div>
         </div>}
         {step === 5 && substep === 1 && <div className="space-y-4">
-          {errors.length ? <div className="space-y-1 rounded-xl border border-line p-3"><p className="text-sm font-bold">Before you can publish:</p><ul>{errors.map((issue) => <li key={issue.text}><Button variant="quiet" className="!justify-start !px-1 text-left underline" onClick={() => go(issue.step)}>{issue.text}</Button></li>)}</ul></div> : <Note>Publish makes this listing available to travelers immediately. No admin approval is required.</Note>}
+          <Note>Publishing makes this demo listing available to travelers in this session.</Note>
         </div>}
         {error && <ErrorState>{error}</ErrorState>}
         </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-          <div className={actions}>{(step > 0 || substep > 0) && <Button variant="quiet" onClick={previousSection}><Icon name="back" className="size-4" /> Back</Button>}<Button variant="secondary" disabled={reading} onClick={() => save(false)}>Save draft</Button></div>
-          {step < steps.length - 1 || substep < sections[step].length - 1 ? <Button disabled={reading} onClick={nextSection}>Continue <Icon name="arrow" className="size-4" /></Button> : <Button disabled={reading || errors.length > 0} onClick={() => save(true)}>Publish listing <Icon name="check" className="size-4" /></Button>}
-        </div>
+        <footer className="shrink-0 border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-9">
+          <nav aria-label="Listing progress" className="mx-auto flex max-w-[1040px] gap-1">
+            {steps.map((item, index) => <button key={item} type="button" aria-label={`Go to ${item}`} title={item} aria-current={index === step ? 'step' : undefined} onClick={() => go(index)} className="flex h-7 flex-1 cursor-pointer items-center rounded-sm">
+              <span className="h-[3px] w-full overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-accent transition-[width]" style={{ width: `${index < step ? 100 : index === step ? (substep + 1) / sections[step].length * 100 : 0}%` }} /></span>
+            </button>)}
+          </nav>
+          <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-3">
+            {step > 0 || substep > 0 ? <button type="button" onClick={previousSection} className="min-h-12 cursor-pointer rounded-full px-4 text-sm font-semibold text-ink underline underline-offset-4 hover:bg-icon">Back</button> : <span />}
+            <div className={actions}>
+              {step < steps.length - 1 || substep < sections[step].length - 1
+                ? <button type="button" disabled={reading} onClick={nextSection} className="listing-flow-action min-h-12 cursor-pointer rounded-full bg-accent px-7 text-sm font-semibold hover:brightness-95 disabled:opacity-50">Next</button>
+                : <button type="button" disabled={reading} onClick={() => save(true)} className="listing-flow-action min-h-12 cursor-pointer rounded-full bg-accent px-7 text-sm font-semibold hover:brightness-95 disabled:opacity-50">{existing?.status === 'Published' ? 'Save changes' : 'Publish listing'}</button>}
+            </div>
+          </div>
+        </footer>
       </section>
     </div>
   </>
-  return existing ? <TravelerPage title="Edit listing" description="Update your listing and save a draft or publish when ready." eyebrow={`${mode} workspace · Listing editor`} back={back}>{content}</TravelerPage> : <ListingDialog>{content}</ListingDialog>
+  return <ListingPage editing={Boolean(existing)} backTo={back.to} reading={reading} onSave={() => save(false)}>{content}</ListingPage>
 }
 
 export default function ListingWizard() {

@@ -18,6 +18,8 @@ const glyphs = {
   search: <><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 5-2 7-3 8h18c-1-1-3-3-3-8m-9 11a3 3 0 0 0 6 0"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
+  pencil: <><path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/><path d="m14.5 7 3 3"/></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,
   camera: <><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="3.5"/></>,
   shield: <><path d="m12 2 8 4v5c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V6Z"/><path d="m8 12 3 3 5-6"/></>,
   upload: <path d="M12 16V3M7 8l5-5 5 5M4 15v5h16v-5"/>,

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
-import { allowedDistrict, unitRows, type HostListing } from './host-data'
+import { ExperienceActions } from './experience-actions'
+import { unitRows, type HostListing } from './host-data'
 import { exportCalendar, permissions, sampleFeed, type Invitation, type Permission } from './host-operations'
-import { bookingConfig, dateKey, dateLabel, districts, experiences, money, serviceFeeLabel } from './traveler-data'
+import { bookingConfig, dateKey, dateLabel, money, serviceFeeLabel } from './traveler-data'
 import { linkButton, StayPhoto, TravelIcon } from './traveler-discover'
-import { actions, detailText, formValue, panel, primaryLink, sectionTitle, TextArea, timestamp, TravelerPage } from './traveler-shell'
-import { useTraveler, type ManagedExperience } from './traveler-state'
+import { actions, detailText, formValue, panel, primaryLink, sectionTitle, timestamp, TravelerPage } from './traveler-shell'
+import { useTraveler } from './traveler-state'
 import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, selectStyle, StatusBadge } from './ui'
 
 export function NoPermission() {
@@ -173,59 +174,18 @@ export function Payouts() {
   </WorkspacePage>
 }
 
-function ExperienceEditor({ item, listings, onClose }: { item?: ManagedExperience; listings: HostListing[]; onClose: () => void }) {
-  const { saveExperience } = useTraveler()
-  const [property, setProperty] = useState(item?.propertyId ?? listings[0]?.id ?? '')
-  const [error, setError] = useState('')
-  return <Modal title={item ? 'Edit experience' : 'Create an experience'} onClose={onClose}>
-    <form className="space-y-4" onSubmit={(event) => {
-      event.preventDefault()
-      const data = new FormData(event.currentTarget)
-      const district = formValue(data, 'district')
-      if (!allowedDistrict(district)) { setError('Choose a district in the Southern Province.'); return }
-      const result = saveExperience(item?.id, {
-        propertyId: property, title: formValue(data, 'title'), district, town: formValue(data, 'town'), duration: formValue(data, 'duration'), kind: formValue(data, 'kind'),
-        description: formValue(data, 'description'), usd: Number(formValue(data, 'usd')), max: Number(formValue(data, 'max')),
-        photo: experiences.find((entry) => entry.id === formValue(data, 'photo'))?.photo ?? experiences[0].photo,
-        status: (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish' ? 'Published' : item?.status === 'Published' ? 'Published' : 'Draft',
-      })
-      if (result) setError(result)
-      else onClose()
-    }}>
-      <PropertyField id="experience-property" listings={listings} value={property} onChange={setProperty} disabled={Boolean(item)} />
-      <Field id="host-experience-title" label="Experience title"><Input id="host-experience-title" name="title" defaultValue={item?.title} required maxLength={90} /></Field>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="host-experience-district" label="District"><select id="host-experience-district" name="district" className={`${selectStyle} w-full`} defaultValue={item?.district ?? listings[0]?.input.district}>{districts.map((district) => <option key={district}>{district}</option>)}</select></Field>
-        <Field id="host-experience-kind" label="Category"><select id="host-experience-kind" name="kind" className={`${selectStyle} w-full`} defaultValue={item?.kind}>{['Culture', 'Outdoors', 'Wildlife', 'Food & drink', 'Wellness'].map((kind) => <option key={kind}>{kind}</option>)}</select></Field>
-        <Field id="host-experience-town" label="Town or meeting area"><Input id="host-experience-town" name="town" defaultValue={item?.town} required maxLength={70} /></Field>
-        <Field id="host-experience-duration" label="Duration"><Input id="host-experience-duration" name="duration" defaultValue={item?.duration} placeholder="e.g. 2 hours" required maxLength={40} /></Field>
-        <Field id="host-experience-price" label="Price per person (USD)"><Input id="host-experience-price" name="usd" defaultValue={item?.usd} type="number" min=".01" max="100000" step=".01" required /></Field>
-        <Field id="host-experience-max" label="Max participants"><Input id="host-experience-max" name="max" defaultValue={item?.max} type="number" min="1" max="30" required /></Field>
-      </div>
-      <Field id="host-experience-description" label="Description"><TextArea id="host-experience-description" name="description" defaultValue={item?.description} required rows={3} /></Field>
-      <Field id="host-experience-photo" label="Sample cover photo"><select id="host-experience-photo" name="photo" className={`${selectStyle} w-full`} defaultValue={experiences.find((entry) => entry.photo.src === item?.photo.src)?.id}>{experiences.map((entry) => <option key={entry.id} value={entry.id}>{entry.town}</option>)}</select></Field>
-      {error && <ErrorState>{error}</ErrorState>}
-      <div className={actions}>{item?.status !== 'Published' && <Button type="submit" variant="secondary">Save draft</Button>}<Button type="submit" value="publish">{item?.status === 'Published' ? 'Save changes' : 'Publish experience'}</Button></div>
-    </form>
-  </Modal>
-}
 
 export function HostExperiences() {
   const traveler = useTraveler()
-  const { currency } = useDemo()
-  const listings = useManagedSelection()
-  const active = listings.filter((item) => item.status !== 'Removed')
-  const [editor, setEditor] = useState<ManagedExperience | 'new' | null>(null)
-  const [archive, setArchive] = useState<ManagedExperience | null>(null)
+  const { currency, mode } = useDemo()
+  const navigate = useNavigate()
   const [filter, setFilter] = useState('All')
-  const items = traveler.hostExperiences.filter((item) => listings.some((listing) => listing.id === item.propertyId) && (filter === 'All' || item.status === filter))
+  const items = traveler.hostExperiences.filter((item) => filter === 'All' || item.status === filter)
   return <WorkspacePage title="Manage experiences" description="Create and publish local activities in Galle, Matara, and Hambantota.">
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences">{['All', 'Draft', 'Published', 'Archived'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div><Button disabled={!active.length} onClick={() => setEditor('new')}>Create experience <Icon name="arrow" className="size-4" /></Button></div>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences">{['All', 'Draft', 'Published', 'Hidden', 'Archived'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div><Button disabled={mode !== 'Host'} onClick={() => navigate('/workspace/experiences/new')}>Create experience <Icon name="arrow" className="size-4" /></Button></div>
     {items.length ? <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="min-w-0 overflow-hidden rounded-2xl border border-line shadow-sm">
       <StayPhoto key={item.photo.src} photo={item.photo} className="aspect-[2.3]" />
-      <div className="space-y-3 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><p className={detailText}>{item.town}, {item.district}</p><StatusBadge status={item.status} /></div><h2 className={`${sectionTitle} wrap-break-word`}>{item.title}</h2><p className={detailText}>{traveler.propertyName(item.propertyId)} · {item.duration} · Up to {item.max}</p><p className="text-sm font-bold">{money(item.usd, currency, 2)} per person</p><div className={actions}><Button variant="secondary" onClick={() => setEditor(item)}>Edit experience</Button>{item.status !== 'Archived' && <Button variant="quiet" onClick={() => setArchive(item)}>Archive</Button>}</div></div>
+      <div className="space-y-3 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><p className={detailText}>{[item.town, item.district].filter(Boolean).join(', ') || 'Location not set'}</p><StatusBadge status={item.status} /></div><h2 className={`${sectionTitle} wrap-break-word`}>{item.title || 'Untitled experience'}</h2><p className={detailText}>{item.duration || 'Duration not set'} · Up to {item.max}</p><p className="text-sm font-bold">{money(item.usd, currency, 2)} per person</p><ExperienceActions item={item} /></div>
     </article>)}</div> : <EmptyState title="No experiences in this view">Create an experience or choose another status.</EmptyState>}
-    {editor && <ExperienceEditor item={editor === 'new' ? undefined : editor} listings={editor === 'new' ? active : listings} onClose={() => setEditor(null)} />}
-    {archive && <Modal title="Archive this experience?" onClose={() => setArchive(null)}><div className="space-y-4"><p className={detailText}>It won’t accept new bookings. Existing confirmed reservations stay in Traveler booking history.</p><div className={actions}><Button onClick={() => { traveler.saveExperience(archive.id, { ...archive, status: 'Archived' }); setArchive(null) }}>Archive experience</Button><Button variant="secondary" onClick={() => setArchive(null)}>Cancel</Button></div></div></Modal>}
   </WorkspacePage>
 }

@@ -4,7 +4,7 @@ export const newListingPath = '/workspace/listings/new'
 export const editListingPath = (id: string) => `/workspace/listings/${id}/edit`
 export const calendarPath = (id: string) => `/workspace/calendar?listing=${encodeURIComponent(id)}`
 export const defaultHouseRules = 'Check-in after 2 p.m. and check-out by 11 a.m. No indoor smoking or parties. Quiet hours start at 10 p.m.'
-export const propertyTypes = ['Villa', 'Guesthouse', 'Apartment', 'House', 'Lodge', 'Other']
+export const propertyTypes = ['Villa', 'Cottage', 'Apartment', 'Guesthouse', 'House', 'Lodge', 'Other']
 export const samplePhotos = properties.flatMap((property) => property.photos).filter((photo, index, all) => all.findIndex((item) => item.src === photo.src) === index)
 export const mapAnchors = [
   { id: 'galle-fort', district: 'Galle', x: 142, y: 321, label: 'Galle Fort' },
@@ -19,7 +19,7 @@ export const mapAnchors = [
 ]
 
 export type ListingInput = Omit<Property, 'id' | 'host' | 'rating' | 'reviews' | 'calendar' | 'district'> & { district: string }
-export type HostListing = { id: string; owner: string; hostName?: string; status: 'Draft' | 'Published' | 'Removed'; input: ListingInput; working?: ListingInput; calendar: CalendarRules }
+export type HostListing = { id: string; owner: string; hostName?: string; status: 'Draft' | 'Published' | 'Hidden' | 'Removed'; input: ListingInput; working?: ListingInput; calendar: CalendarRules }
 export type CalendarAction = 'block' | 'unblock' | 'price' | 'reset-price' | 'sync' | 'clear-sync'
 export const allowedDistrict = (district: string): district is Property['district'] => districts.some((entry) => entry === district)
 

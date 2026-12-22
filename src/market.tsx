@@ -16,7 +16,7 @@ import { Button, EmptyState, Icon, Modal, selectStyle, StatusBadge } from './ui'
 const navigation = {
   Traveler: [{ id: 'stays', name: 'Explore stays' }, { id: 'experiences', name: 'Experiences' }, { id: 'wishlist', name: 'Wishlist' }, { id: 'trips', name: 'My bookings' }, { id: 'messages', name: 'Messages' }, { id: 'payments', name: 'Payments' }],
   Host: [{ id: 'dashboard', name: 'Dashboard' }, ...managementTools],
-  'Co-host': [{ id: 'dashboard', name: 'Dashboard' }, { id: 'properties', name: 'Shared properties' }, ...managementTools.filter((tool) => tool.id !== 'listings'), { id: 'invitations', name: 'Invitations' }],
+  'Co-host': [{ id: 'dashboard', name: 'Dashboard' }, { id: 'properties', name: 'Shared properties' }, ...managementTools.filter((tool) => tool.id !== 'listings' && tool.id !== 'host-experiences'), { id: 'invitations', name: 'Invitations' }],
 } satisfies Record<Mode, { id: string; name: string }[]>
 
 const mobileTabs = [
@@ -132,7 +132,7 @@ export function Workspace() {
     calendarParams.set('tab', 'sync')
     return <Navigate replace to={`/workspace/calendar?${calendarParams}`} />
   }
-  const tool = managementTools.find((item) => item.id === section)
+  const tool = managementTools.find((item) => item.id === section && item.id !== 'host-experiences')
   const property = params.get('listing')
   if (tool && (property && !traveler.can(property, tool.permission) ||
     demo.mode === 'Co-host' && !traveler.managed.some((listing) => traveler.can(listing.id, tool.permission)))) return <NoPermission />

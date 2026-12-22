@@ -165,7 +165,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
     {map || saved ? <div className={map ? 'mt-5' : ''}><PageHeading eyebrow="Southern Province, Sri Lanka" title={saved ? 'Your wishlist' : 'Search the south'}>{saved ? 'All the stays you’ve saved in this demo.' : 'Browse stays in Galle, Matara, and Hambantota.'}</PageHeading></div> :
       <div className="pt-6">
         <p className="flex items-center gap-1.5 text-sm font-bold text-muted"><Icon name="pin" className="size-4" /> Southern Province, Sri Lanka</p>
-        <h1 tabIndex={-1} className="mt-1 text-[clamp(1.55rem,3vw,2.5rem)] leading-tight font-bold tracking-[-.045em]">Find your place on the south coast.</h1>
+        <h1 tabIndex={-1} className="mt-1 text-[clamp(1.55rem,3vw,2.5rem)] leading-tight font-extrabold tracking-[-.045em]">Find your place on the south coast.</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">Beach villas, garden hideaways, and local stays in Galle, Matara, and Hambantota.</p>
       </div>}
     {!map && !saved && !experienceView && <section aria-labelledby="explore-map-heading" className="map-explore-banner relative isolate mt-6 flex min-h-[317px] flex-col justify-end gap-5 overflow-hidden rounded-[24px] bg-[#1b3549] px-5 py-6 text-white shadow-[0_12px_32px_#20384730] sm:min-h-[437px] sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:py-9">

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import AdminSection, { AdminLayout, AdminLogin } from './admin'
+import ExperienceWizard from './experience-wizard'
+import { ExperienceCalendar } from './experience-actions'
 import { ForgotPassword, Login, ResetPassword, SignUp } from './auth-pages'
 import { BookingDetail, ReviewPage } from './booking-pages'
 import { CheckoutPage, RequestDetail, RequestForm } from './checkout-pages'
@@ -28,9 +30,9 @@ function currentSeason(): Season {
 function Brand() {
   const { account } = useDemo()
   return (
-    <Link to={account ? '/workspace' : '/login'} className="inline-flex min-h-11 items-center gap-3 rounded-lg" aria-label="Air Visitor home">
+    <Link to={account ? '/workspace' : '/login'} className="inline-flex min-h-11 items-center gap-3 rounded-lg" aria-label="airvisitor.com home">
       <BrandMark />
-      <span className="text-[22px] leading-none font-bold tracking-[-.055em]">Air Visitor<span className="text-accent" aria-hidden="true">.</span></span>
+      <span className="text-[22px] leading-none font-bold tracking-[-.055em] whitespace-nowrap">air<span className="text-accent">visitor.com</span></span>
     </Link>
   )
 }
@@ -40,7 +42,8 @@ function Layout() {
   const { account, mode, toast, setToast } = useDemo()
   const { pathname, hash } = useLocation()
   const adminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
-  const mobileTabs = !adminRoute && account?.verification === 'Verified' && mode === 'Traveler'
+  const listingEditor = /^\/workspace\/(?:listings|experiences)\/(?:new|[^/]+\/edit)\/?$/.test(pathname)
+  const mobileTabs = !adminRoute && !listingEditor && account?.verification === 'Verified' && mode === 'Traveler'
   const reserveBar = mobileTabs && /^\/stays\/[^/]+$/.test(pathname)
   useEffect(() => {
     const anchor = hash && document.getElementById(hash.slice(1))
@@ -59,9 +62,9 @@ function Layout() {
   }, [toast, setToast])
   return (
     <div data-season={season || currentSeason()} className="flex min-h-dvh flex-col bg-white text-ink">
-      {!adminRoute && <Header brand={<Brand />} />}
+      {!adminRoute && !listingEditor && <Header brand={<Brand />} />}
       <Outlet />
-      <footer className={`mx-auto w-full max-w-[1600px] px-5 sm:px-9 lg:px-12 ${mobileTabs ? 'mb-[calc(64px+env(safe-area-inset-bottom))] lg:mb-0' : ''} ${reserveBar ? 'pb-[76px] lg:pb-0' : ''}`}>
+      {!listingEditor && <footer className={`mx-auto w-full max-w-[1600px] px-5 sm:px-9 lg:px-12 ${mobileTabs ? 'mb-[calc(64px+env(safe-area-inset-bottom))] lg:mb-0' : ''} ${reserveBar ? 'pb-[76px] lg:pb-0' : ''}`}>
         <div className="flex min-h-[78px] flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line py-2.5">
           <div className="flex flex-wrap items-center gap-x-5"><p className="text-sm text-muted">© {new Date().getFullYear()} Air Visitor</p>{!adminRoute && <Link to="/admin/login" className="inline-flex min-h-11 items-center rounded-md text-sm font-bold text-muted hover:underline">Administrator</Link>}</div>
           <div className="flex items-center gap-2.5">
@@ -76,7 +79,7 @@ function Layout() {
             </div>
           </div>
         </div>
-      </footer>
+      </footer>}
       {mobileTabs && <MobileTabs />}
       {toast && <Toast message={toast} onClose={() => setToast('')} offset={reserveBar ? 'reserve' : mobileTabs ? 'tabs' : undefined} />}
     </div>
@@ -141,6 +144,9 @@ const router = createBrowserRouter([
       { path: 'workspace/:section?', Component: Workspace },
       { path: 'workspace/listings/new', Component: ListingWizard },
       { path: 'workspace/listings/:id/edit', Component: ListingWizard },
+      { path: 'workspace/experiences/new', Component: ExperienceWizard },
+      { path: 'workspace/experiences/:id/edit', Component: ExperienceWizard },
+      { path: 'workspace/experiences/:id/calendar', Component: ExperienceCalendar },
       { path: 'search', element: <TravelerGate><Discover map /></TravelerGate> },
       { path: 'stays/:id', element: <TravelerGate><PropertyPage /></TravelerGate> },
       { path: 'stays/:id/request', element: <TravelerGate><RequestForm /></TravelerGate> },

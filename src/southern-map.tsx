@@ -26,7 +26,7 @@ const province = 'M74 162 105 107 169 73 221 89 270 53 327 73 381 63 424 113 466
 const road = 'M91 275Q133 288 155 336T237 394Q277 412 332 423T418 422Q471 397 521 408T598 384Q649 351 705 337T784 294Q832 281 880 248T922 184'
 const inlandRoad = 'M107 276Q174 220 238 223T356 201Q405 168 489 176T602 172Q682 116 742 144T907 163'
 
-export default function SouthernMap({ camera, onCamera, pins, selected, highlighted, onSelect, className = 'min-h-[470px]' }: { camera: Camera; onCamera: (camera: Camera) => void; pins: Pin[]; selected?: string; highlighted?: string; onSelect?: (id: string) => void; className?: string }) {
+export default function SouthernMap({ camera, onCamera, pins, selected, highlighted, onSelect, onPick, className = 'min-h-[470px]' }: { camera: Camera; onCamera: (camera: Camera) => void; pins: Pin[]; selected?: string; highlighted?: string; onSelect?: (id: string) => void; onPick?: (point: { x: number; y: number }) => void; className?: string }) {
   const mapId = useId()
   const drag = useRef<{ x: number; y: number; camera: Camera } | null>(null)
   const width = WIDTH / camera.zoom
@@ -47,6 +47,9 @@ export default function SouthernMap({ camera, onCamera, pins, selected, highligh
     } else if (event.key === 'Home') {
       event.preventDefault()
       onCamera(fullMap)
+    } else if (onPick && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      onPick({ x: Math.round(camera.x), y: Math.round(camera.y) })
     }
   }
   function dragStart(event: PointerEvent<HTMLDivElement>) {
@@ -60,10 +63,20 @@ export default function SouthernMap({ camera, onCamera, pins, selected, highligh
     onCamera(bound({ ...base.camera, x: base.camera.x - (event.clientX - base.x) / event.currentTarget.clientWidth * width, y: base.camera.y - (event.clientY - base.y) / event.currentTarget.clientHeight * height }))
   }
 
+  function dragEnd(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current
+    drag.current = null
+    if (!start || !onPick || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = start.camera.x + ((event.clientX - rect.left) / rect.width - 0.5) * WIDTH / start.camera.zoom
+    const y = start.camera.y + ((event.clientY - rect.top) / rect.height - 0.5) * HEIGHT / start.camera.zoom
+    onPick({ x: Math.round(clamp(x, 0, WIDTH)), y: Math.round(clamp(y, 0, HEIGHT)) })
+  }
+
   return <div className={`relative isolate overflow-hidden rounded-xl border border-line bg-[#dbeaf0] ${className}`}>
-    <div role="region" aria-label="Interactive Southern Province map. Use arrow keys to pan and plus or minus to zoom." tabIndex={0} onKeyDown={keyboard}
-      onPointerDown={dragStart} onPointerMove={dragMove} onLostPointerCapture={() => { drag.current = null }} onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
-      className="absolute inset-0 touch-none cursor-grab outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ink active:cursor-grabbing">
+    <div role="region" aria-label={onPick ? 'Location map. Click to place a pin, or use arrow keys to pan and Enter to pin the center.' : 'Interactive Southern Province map. Use arrow keys to pan and plus or minus to zoom.'} tabIndex={0} onKeyDown={keyboard}
+      onPointerDown={dragStart} onPointerMove={dragMove} onLostPointerCapture={() => { drag.current = null }} onPointerUp={dragEnd} onPointerCancel={() => { drag.current = null }}
+      className={`absolute inset-0 touch-none outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing ${onPick ? 'cursor-crosshair' : 'cursor-grab'}`}>
       <svg aria-hidden="true" viewBox={`${camera.x - width / 2} ${camera.y - height / 2} ${width} ${height}`} preserveAspectRatio="none" className="size-full">
         <defs><clipPath id={mapId}><path d={province} /></clipPath></defs>
         <rect width={WIDTH} height={HEIGHT} fill="#dbeaf0" />
@@ -85,6 +98,7 @@ export default function SouthernMap({ camera, onCamera, pins, selected, highligh
       </svg>
       {pins.filter((pin) => inView(camera, pin)).map((pin) => {
         const { x, y } = mapPosition(camera, pin)
+        if (onPick) return <span key={pin.id} title={pin.caption} style={{ left: `${x}%`, top: `${y}%` }} className="pointer-events-none absolute -translate-x-1/2 -translate-y-full text-accent drop-shadow-md"><svg viewBox="0 0 24 32" className="h-9 w-7" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-12 12c0 8 12 20 12 20s12-12 12-20A12 12 0 0 0 12 0Z" /><circle cx="12" cy="12" r="4.5" fill="white" /></svg><span className="sr-only">{pin.caption}</span></span>
         const style = { left: `${clamp(x, 8, 92)}%`, top: `${clamp(y, 7, 93)}%` }
         if (!onSelect) return <span key={pin.id} title={pin.caption} style={style} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-on-accent shadow-md ring-2 ring-white">{pin.label}</span>
         return <button type="button" key={pin.id} aria-label={pin.caption} title={pin.caption} aria-pressed={selected === pin.id} onClick={() => onSelect(pin.id)}

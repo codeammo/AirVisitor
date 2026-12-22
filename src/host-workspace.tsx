@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
 import { calendarPath, editListingPath, newListingPath, unitRows, type HostListing } from './host-data'
@@ -10,16 +10,46 @@ import { actions, detailText, formValue, MessageTime, panel, primaryLink, sectio
 import { useTraveler } from './traveler-state'
 import { Button, EmptyState, ErrorState, Field, Icon, Modal, Note, StatusBadge } from './ui'
 
+const iconAction = 'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line hover:bg-icon'
+
+function ListingActions({ listing, canEdit, canCalendar, shared, onView, onRemove, onVisibility }: {
+  listing: HostListing; canEdit: boolean; canCalendar: boolean; shared: boolean; onView: () => void; onRemove: () => void; onVisibility: (visible: boolean) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const units = unitRows(listing.input)
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event: PointerEvent) { if (!root.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+  return <div className="flex flex-wrap items-center gap-2 text-ink">
+    {canEdit && <Link to={editListingPath(listing.id)} aria-label="Edit listing" title="Edit listing" className={`${iconAction} listing-flow-action border-accent bg-accent hover:brightness-95`}><Icon name="pencil" /></Link>}
+    {canCalendar && listing.status !== 'Removed' && units.length > 0 && <Link to={calendarPath(listing.id)} aria-label="Calendar" title="Calendar" className={iconAction}><Icon name="calendar" /></Link>}
+    {!shared && listing.status === 'Published' && <Link to={`/stays/${listing.id}`} onClick={onView} aria-label="View live listing" title="View live listing" className={iconAction}><Icon name="eye" /></Link>}
+    {canEdit && listing.status !== 'Removed' && <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus() } }}>
+      <button ref={trigger} type="button" aria-label="Listing options" title="Listing options" aria-expanded={open} className={iconAction} onClick={() => setOpen(!open)}><Icon name="info" /></button>
+      {open && <div className="absolute right-0 bottom-full z-20 mb-2 w-44 rounded-xl border border-line bg-white p-1.5 shadow-lg" aria-label="Listing options">
+        {listing.status === 'Published' && <button type="button" className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm text-ink hover:bg-icon" onClick={() => { setOpen(false); onVisibility(false) }}>Hide property</button>}
+        {listing.status === 'Hidden' && <button type="button" className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm text-ink hover:bg-icon" onClick={() => { setOpen(false); onVisibility(true) }}>Show property</button>}
+        <button type="button" className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50" onClick={() => { setOpen(false); onRemove() }}>Remove listing</button>
+      </div>}
+    </div>}
+  </div>
+}
+
 export function HostListings() {
   const { mode, setMode } = useDemo()
-  const { managed, can, removeListing } = useTraveler()
+  const { managed, can, removeListing, setListingVisibility } = useTraveler()
   const [filter, setFilter] = useState('All')
   const [removing, setRemoving] = useState<HostListing | null>(null)
   const shared = mode === 'Co-host'
   const visible = managed.filter((listing) => filter === 'All' || listing.status === filter)
   return <TravelerPage title={shared ? 'Shared properties' : 'My listings'} description={shared ? 'The properties you can help manage through an accepted invitation.' : 'Manage your properties, linked rooms, and listing status.'} eyebrow={`${mode} workspace`}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-      <div className={actions} aria-label="Filter listings">{(shared ? ['All'] : ['All', 'Published', 'Draft', 'Removed']).map((status) => <Button key={status} className="!rounded-full" variant={status === filter ? 'primary' : 'secondary'} aria-pressed={status === filter} onClick={() => setFilter(status)}>{status} <span className="text-xs">({managed.filter((item) => status === 'All' || item.status === status).length})</span></Button>)}</div>
+      <div className={actions} aria-label="Filter listings">{(shared ? ['All'] : ['All', 'Published', 'Hidden', 'Draft', 'Removed']).map((status) => <Button key={status} className="!rounded-full" variant={status === filter ? 'primary' : 'secondary'} aria-pressed={filter === status} onClick={() => setFilter(status)}>{status} <span className="text-xs">({managed.filter((item) => status === 'All' || item.status === status).length})</span></Button>)}</div>
       {!shared && <Link to={newListingPath} className={primaryLink}>Create listing <Icon name="arrow" className="size-4" /></Link>}
     </div>
     {visible.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visible.map((listing) => {
@@ -34,12 +64,8 @@ export function HostListings() {
             <p className="flex items-center gap-2 text-sm font-bold"><TravelIcon name="grid" className="size-4" /> {listing.input.whole && listing.input.rooms.length ? 'Linked booking options' : 'Booking options'}</p>
             <p className={detailText}>{units.map((unit) => unit.name).join(' · ') || 'No units added yet'}</p>
           </div>
-          <div className={actions}>
-            {can(listing.id, 'Full Control') && <Link to={editListingPath(listing.id)} className={listing.status === 'Removed' ? linkButton : primaryLink}>{listing.status === 'Removed' ? 'Edit to republish' : 'Edit listing'}</Link>}
-            {can(listing.id, 'Block Calendar') && listing.status !== 'Removed' && units.length > 0 && <Link to={calendarPath(listing.id)} className={linkButton}>Calendar</Link>}
-            {!shared && listing.status === 'Published' && <Link to={`/stays/${listing.id}`} className={linkButton} onClick={() => setMode('Traveler')}>View live listing</Link>}
-            {can(listing.id, 'Full Control') && listing.status !== 'Removed' && <Button variant="quiet" onClick={() => setRemoving(listing)}>Remove</Button>}
-          </div>
+          <ListingActions listing={listing} canEdit={can(listing.id, 'Full Control')} canCalendar={can(listing.id, 'Block Calendar')} shared={shared}
+            onView={() => setMode('Traveler')} onRemove={() => setRemoving(listing)} onVisibility={(visible) => setListingVisibility(listing.id, visible)} />
         </div>
       </article>
     })}</div> : <EmptyState title={shared ? 'No invited properties' : 'No listings in this view'}>{shared ? 'Accept a property invitation to start co-hosting.' : 'Create a listing or choose a different filter.'}</EmptyState>}
