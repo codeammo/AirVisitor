@@ -40,7 +40,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
   return <button type={type} className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed ${tone} ${className}`} {...props} />
 }
 
-export const selectStyle = 'min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink hover:border-muted'
+export const selectStyle = 'min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink'
 
 export function Field({ id, label, icon, trailing, children }: { id: string; label: string; icon?: keyof typeof glyphs; trailing?: ReactNode; children: ReactNode }) {
   return <div className="min-w-0">
@@ -55,7 +55,7 @@ export function Field({ id, label, icon, trailing, children }: { id: string; lab
 }
 
 export function Input({ className = '', ...props }: ComponentProps<'input'>) {
-  return <input className={`min-h-[50px] w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted hover:border-muted ${className}`} {...props} />
+  return <input className={`min-h-[50px] w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted ${className}`} {...props} />
 }
 
 export function Password({ name = 'password', label = 'Password', placeholder = 'Enter your password', minLength, trailing }: { name?: string; label?: string; placeholder?: string; minLength?: number; trailing?: ReactNode }) {

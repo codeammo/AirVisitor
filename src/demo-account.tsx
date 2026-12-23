@@ -32,7 +32,7 @@ function useDemoState() {
     { id: 'seed-v', who: 'isha@airvisitor.example', action: 'Verification submitted', subject: 'Passport · Manual review', at: Date.now() - 7200000, admin: false },
     { id: 'seed-d', who: 'dev@airvisitor.example', action: 'Dispute opened', subject: 'Tangalle Sand Villa', at: Date.now() - 14400000, admin: false },
     { id: 'seed-l', who: sampleEmail, action: 'Listing published', subject: 'Mirissa Garden Loft', at: Date.now() - 86400000, admin: false },
-    { id: 'seed-a', who: adminEmail, action: 'Verification approved', subject: 'maya@airvisitor.example · Sample identity confirmed', at: Date.now() - 172800000, admin: true },
+    { id: 'seed-a', who: adminEmail, action: 'Verification approved', subject: 'maya@airvisitor.example · Identity confirmed', at: Date.now() - 172800000, admin: true },
   ])
   const account = accounts.find((entry) => entry.email === activeEmail && (!entry.status || entry.status === 'Active'))
   function record(action: string, subject: string, asAdmin = false, actor = activeEmail) {
@@ -92,7 +92,7 @@ function useDemoState() {
     setSearch('')
     setResetEmail('')
     setMode('Traveler')
-    setToast('Signed out of the demo.')
+    setToast('You’ve been signed out.')
   }
 
   function requestReset(email: string) {
@@ -104,7 +104,7 @@ function useDemoState() {
     if (!resetEmail) return false
     setAccounts((items) => items.map((entry) => entry.email === resetEmail ? { ...entry, password } : entry))
     setResetEmail('')
-    setToast('Demo password updated. You can sign in now.')
+    setToast('Password updated. You can sign in now.')
     return true
   }
 
@@ -112,7 +112,7 @@ function useDemoState() {
     const email = activeEmail
     setAccounts((items) => items.map((entry) => entry.email === email ? { ...entry, verification: 'Checking' } : entry))
     window.setTimeout(() => {
-      setAccounts((items) => items.map((entry) => entry.email === email ? { ...entry, verification: outcome, reviewCase: { kind, flag: outcome === 'Under manual review' ? 'Escalated from identity check' : 'Demo identity check', match: outcome === 'Verified' ? 'Match' : outcome === 'Rejected' ? 'No match' : 'Inconclusive', at: Date.now() } } : entry))
+      setAccounts((items) => items.map((entry) => entry.email === email ? { ...entry, verification: outcome, reviewCase: { kind, flag: outcome === 'Under manual review' ? 'Escalated from identity check' : 'Identity check', match: outcome === 'Verified' ? 'Match' : outcome === 'Rejected' ? 'No match' : 'Inconclusive', at: Date.now() } } : entry))
       record('Verification submitted', `${kind} · ${outcome}`, false, email)
     }, 1100)
   }
@@ -148,6 +148,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
 export function useDemo() {
   const demo = useContext(DemoContext)
-  if (!demo) throw new Error('Air Visitor demo provider is missing')
+  if (!demo) throw new Error('Air Visitor account provider is missing')
   return demo
 }

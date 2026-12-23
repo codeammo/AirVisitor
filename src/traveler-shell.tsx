@@ -26,5 +26,5 @@ export function TravelerPage({ title, description, eyebrow = 'Traveler workspace
 }
 
 export function TextArea({ className = '', ...props }: ComponentProps<'textarea'>) {
-  return <textarea rows={4} maxLength={1000} className={`block w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm placeholder:text-muted hover:border-muted ${className}`} {...props} />
+  return <textarea rows={4} maxLength={1000} className={`block w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm placeholder:text-muted ${className}`} {...props} />
 }

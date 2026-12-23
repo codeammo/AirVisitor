@@ -123,7 +123,7 @@ export function HostDashboard() {
                 <label className="block text-sm font-bold">Listing title<input required value={listingDetails.title} onChange={(event) => setListingDetails({ ...listingDetails, title: event.target.value })} placeholder="e.g. Ocean View Villa in Galle" className="mt-2 block min-h-11 w-full rounded-xl border border-line bg-white px-3 font-normal" /></label>
                 <label className="block text-sm font-bold">Description<textarea required rows={5} value={listingDetails.description} onChange={(event) => setListingDetails({ ...listingDetails, description: event.target.value })} placeholder="Describe the space, its surroundings and what guests can expect." className="mt-2 block w-full resize-y rounded-xl border border-line bg-white px-3 py-3 font-normal leading-6" /></label>
               </div>
-              {draftSaved && <p role="status" className="mt-4 rounded-xl bg-[#e7f6ef] px-4 py-3 text-sm font-semibold text-[#258452]">Listing draft saved for this session.</p>}
+              {draftSaved && <p role="status" className="mt-4 rounded-xl bg-[#e7f6ef] px-4 py-3 text-sm font-semibold text-[#258452]">Listing draft saved.</p>}
             </form>}
           </div>
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-white px-5 py-4 sm:px-8">

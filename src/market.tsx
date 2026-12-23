@@ -35,6 +35,7 @@ export function Header({ brand }: { brand: ReactNode }) {
   const { pathname, search } = useLocation()
   const [panel, setPanel] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
   const menuRoot = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => { setMenu(false) }, [pathname])
@@ -50,17 +51,26 @@ export function Header({ brand }: { brand: ReactNode }) {
   const coHosting = demo.mode === 'Co-host' || traveler.incomingInvites.some((invite) => invite.status === 'Accepted')
   const verified = demo.account?.verification === 'Verified'
   const traveling = demo.mode === 'Traveler'
+  const homePage = traveling && pathname === '/workspace/stays'
   const unread = traveler.notices.filter((item) => !item.read).length
   const target = verified ? '/workspace' : '/verify'
   const switchMode = (mode: Mode) => { demo.setMode(mode); setMenu(false) }
   const switchText = traveling ? 'Switch to hosting' : 'Switch to traveling'
 
+  useEffect(() => {
+    if (!homePage) { setScrolled(true); return }
+    const updateScroll = () => setScrolled(window.scrollY > 0)
+    updateScroll()
+    window.addEventListener('scroll', updateScroll, { passive: true })
+    return () => window.removeEventListener('scroll', updateScroll)
+  }, [homePage])
+
   if (!demo.account) return <header className="mx-auto flex min-h-[74px] w-full max-w-[1600px] items-center justify-between gap-4 px-5 sm:px-9 lg:min-h-[88px] lg:px-12">
     {brand}<span className="flex items-center gap-2 text-right text-sm font-bold text-muted"><Icon name="pin" className="hidden size-4 shrink-0 sm:block" />Southern Province, Sri Lanka</span>
   </header>
 
-  return <header className="sticky top-0 z-30 border-b border-line bg-white">
-    <div className="mx-auto grid min-h-[80px] w-full max-w-[1600px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-5 py-2.5 sm:px-9 lg:grid-cols-[minmax(150px,1fr)_minmax(0,760px)_minmax(210px,1fr)] lg:px-12">
+  return <header className={`sticky top-0 z-30 border-b bg-white transition-colors ${homePage && !scrolled ? 'border-transparent' : 'border-line'}`}>
+    <div className="mx-auto grid min-h-[85px] w-full max-w-[1600px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-5 py-2.5 sm:px-9 lg:grid-cols-[minmax(150px,1fr)_minmax(0,760px)_minmax(210px,1fr)] lg:px-12">
       <div className="col-start-1 row-start-1">{brand}</div>
       <div className={`col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 ${traveling ? '' : 'hidden lg:block'}`}>
         {traveling ? <HeaderSearch key={`${pathname}${search}`} search={search} /> : <span className="hidden justify-center gap-2 text-sm font-bold text-muted lg:flex"><Icon name="pin" className="size-4" /> Southern Province, Sri Lanka</span>}

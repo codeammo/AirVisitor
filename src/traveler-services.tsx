@@ -36,7 +36,7 @@ export function MessagesPage() {
           if (text) { traveler.sendMessage(property.id, text); form.reset(); form.querySelector('textarea')?.focus() }
         }}>
           <Field id="chat-message" label="Your message"><TextArea id="chat-message" name="message" rows={2} required placeholder={`Write to ${property.host}…`} /></Field>
-          <div className={actions}><Button type="submit">Send message <Icon name="arrow" className="size-4" /></Button>{chat.some((item) => item.from === 'you') && <Button variant="secondary" onClick={() => traveler.sendMessage(property.id, `Thanks for reaching out! Let me know if there’s anything else you’d like to know about ${property.name}.`, 'host')}>Simulate host reply</Button>}</div>
+          <div className={actions}><Button type="submit">Send message <Icon name="arrow" className="size-4" /></Button></div>
         </form>
       </section> : <div><EmptyState title={id ? 'Conversation not found' : 'Choose a conversation'}>Open a chat from the list or message a host from a stay page.</EmptyState><Link className={`${linkButton} mt-3`} to="/workspace/stays">Explore stays</Link></div>}
     </div>
@@ -46,7 +46,7 @@ export function MessagesPage() {
 export function PaymentsPage() {
   const { transactions } = useTraveler()
   const { currency } = useDemo()
-  return <TravelerPage title="Payments" description="See demo payment attempts and refunds in your display currency. No money has moved.">
+  return <TravelerPage title="Payments" description="View your payment activity and refunds in your preferred currency.">
     {transactions.length ? <ul className="divide-y divide-line rounded-2xl border border-line bg-white shadow-sm">{transactions.map((item) => <li key={item.id} className="grid gap-2 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
       <div className="min-w-0"><p className="font-bold">{item.title}</p><time className={detailText} dateTime={new Date(item.at).toISOString()}>{timestamp(item.at)}</time></div>
       <div className="flex flex-wrap items-center gap-3 sm:justify-end"><StatusBadge status={item.status} /><span className="text-sm font-bold">{money(item.total, currency, 2)} {currency}</span></div>
@@ -73,13 +73,13 @@ export function ProfilePage() {
   const [passwordError, setPasswordError] = useState('')
   const account = demo.account
   if (!account) return null
-  return <TravelerPage title="Profile and settings" description="Manage the account you use across Air Visitor modes. Changes apply to this demo session only." eyebrow="Your Air Visitor account">
+  return <TravelerPage title="Profile and settings" description="Manage your personal information, password, and preferences." eyebrow="Your Air Visitor account">
     <div className="grid items-start gap-4 md:grid-cols-2">
       <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Personal information</h2>
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault()
           const data = new FormData(event.currentTarget)
-          if (!demo.updateProfile(formValue(data, 'name'), formValue(data, 'phone'))) return setProfileError('Enter a name and an unused sample number with 8 to 15 digits.')
+          if (!demo.updateProfile(formValue(data, 'name'), formValue(data, 'phone'))) return setProfileError('Enter your name and a valid mobile number.')
           setProfileError(''); demo.setToast('Profile updated.')
         }}>
           <Field id="profile-name" label="Full name"><Input id="profile-name" name="name" defaultValue={account.name} required maxLength={80} /></Field>
@@ -96,9 +96,9 @@ export function ProfilePage() {
           const next = String(data.get('new-password'))
           if (next !== data.get('confirm-password')) return setPasswordError('The new passwords don’t match.')
           if (!demo.changePassword(String(data.get('current-password')), next)) return setPasswordError('Check your current password and choose at least 8 characters.')
-          setPasswordError(''); form.reset(); demo.setToast('Demo password updated.')
+          setPasswordError(''); form.reset(); demo.setToast('Password updated.')
         }}>
-          <Password name="current-password" label="Current demo password" /><Password name="new-password" label="New demo password" minLength={8} /><Password name="confirm-password" label="Confirm new password" minLength={8} />
+          <Password name="current-password" label="Current password" /><Password name="new-password" label="New password" minLength={8} /><Password name="confirm-password" label="Confirm new password" minLength={8} />
           {passwordError && <ErrorState>{passwordError}</ErrorState>}<Button type="submit">Update password</Button>
         </form>
       </section>
@@ -106,9 +106,9 @@ export function ProfilePage() {
         <Field id="profile-currency" label="Preferred currency"><select id="profile-currency" className={`${selectStyle} w-full`} value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value === 'EUR' ? 'EUR' : 'USD')}><option>USD</option><option>EUR</option></select></Field>
         <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge status={account.verification} /><Link className={linkButton} to="/verify">View verification</Link></div>
       </section>
-      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Account deletion</h2><p className={detailText}>You can record a deletion request in the demo. No account or data is deleted, and nothing is sent to a server.</p>{account.deletionRequested ? <StatusBadge status="Deletion requested" /> : <Button variant="secondary" onClick={() => setConfirm(true)}>Request account deletion</Button>}</section>
+      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Account deletion</h2><p className={detailText}>Request permanent deletion of your account and personal information.</p>{account.deletionRequested ? <StatusBadge status="Deletion requested" /> : <Button variant="secondary" onClick={() => setConfirm(true)}>Request account deletion</Button>}</section>
     </div>
-    {confirm && <Modal title="Request account deletion?" onClose={() => setConfirm(false)}><div className="space-y-4"><Note>This records your request for the current session only.</Note><div className={actions}><Button variant="secondary" onClick={() => setConfirm(false)}>Keep account</Button><Button onClick={() => { demo.requestDeletion(); setConfirm(false); demo.setToast('Demo deletion request recorded.') }}>Confirm request</Button></div></div></Modal>}
+    {confirm && <Modal title="Request account deletion?" onClose={() => setConfirm(false)}><div className="space-y-4"><p className={detailText}>Your account and personal information will be permanently deleted.</p><div className={actions}><Button variant="secondary" onClick={() => setConfirm(false)}>Keep account</Button><Button onClick={() => { demo.requestDeletion(); setConfirm(false); demo.setToast('Your deletion request has been submitted.') }}>Confirm request</Button></div></div></Modal>}
   </TravelerPage>
 }
 

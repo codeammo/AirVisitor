@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useDemo } from './demo-account'
-import { emptyListing, mapAnchors, propertyTypes, samplePhotos, unitRows, type HostListing, type ListingInput } from './host-data'
+import { emptyListing, mapAnchors, propertyTypes, unitRows, type HostListing, type ListingInput } from './host-data'
 import ListingPropertyIcon from './listing-property-icon'
 import { NoPermission } from './host-management'
 import SouthernMap, { fullMap } from './southern-map'
@@ -41,7 +41,7 @@ const prompts = [
   ],
   [
     ['Review your listing', 'Take a look at how your property details come together.'],
-    ['Ready to publish?', 'Publish your demo listing or save it as a draft for later.'],
+    ['Ready to publish?', 'Review your details before publishing or save your listing as a draft.'],
   ],
 ]
 const amenities = ['Wi-Fi', 'Air conditioning', 'Kitchen', 'Pool', 'Free parking', 'Beach access', 'Garden terrace', 'Ocean view', 'Workspace', 'Breakfast']
@@ -176,7 +176,6 @@ function Wizard({ existing }: { existing?: HostListing }) {
           </label>
           <p className="wizard-hint">{input.photos.length}/{photoLimit} photos · The first photo is the cover.</p>
           {reading && <p role="status" className={detailText}>Reading photos…</p>}{photoError && <ErrorState>{photoError}</ErrorState>}
-          <div className={actions}>{samplePhotos.slice(0, 4).map((photo, index) => <Button key={photo.src} variant="secondary" disabled={reading || input.photos.length >= photoLimit || input.photos.some((entry) => entry.src === photo.src)} onClick={() => change({ photos: [...input.photos, photo] })}>Add sample {index + 1}</Button>)}</div>
           {input.photos.length > 0 && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{input.photos.map((photo, index) => <li key={`${photo.src.slice(0, 80)}-${index}`} className="min-w-0 overflow-hidden rounded-xl border border-line"><StayPhoto photo={photo} className="aspect-[1.3]" /><div className={actions}><Button variant="quiet" aria-label={`Remove photo ${index + 1}`} onClick={() => change({ photos: input.photos.filter((_, position) => position !== index) })}>Remove</Button>{index > 0 && <Button variant="quiet" aria-label={`Make photo ${index + 1} the cover`} onClick={() => change({ photos: [photo, ...input.photos.filter((_, position) => position !== index)] })}>Make cover</Button>}</div></li>)}</ul>}
         </div>}
         {step === 2 && substep === 0 && <div className="space-y-4">
@@ -216,7 +215,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
           <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Booking options</h4><ul className="mt-2 space-y-1 text-sm">{unitRows(input).map((unit) => <li key={unit.id}>{unit.name || 'Unnamed room'} · {unit.guests} guests · {money(unit.usd, currency, 2)}/night</li>)}</ul><p className={`mt-2 ${detailText}`}>{input.availableFrom ? `Available from ${dateLabel(input.availableFrom)}` : 'Available starting today'}</p></div><div className="space-y-2 rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Amenities and rules</h4><p className={detailText}>{input.amenities.join(', ') || 'No amenities selected'}</p><p className={`wrap-break-word whitespace-pre-wrap ${detailText}`}>{input.houseRules || 'No house rules yet.'}</p><p className={detailText}>{refundRule(input)}</p></div></div>
         </div>}
         {step === 5 && substep === 1 && <div className="space-y-4">
-          <Note>Publishing makes this demo listing available to travelers in this session.</Note>
+          <Note>Your listing will be visible to travelers after it is published.</Note>
         </div>}
         {error && <ErrorState>{error}</ErrorState>}
         </div>

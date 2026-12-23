@@ -5,7 +5,7 @@ import { TravelerPage, actions } from './traveler-shell'
 import { useTraveler, type ManagedExperience } from './traveler-state'
 import { Button, EmptyState, Field, Icon, Input, Modal, Note } from './ui'
 
-const iconAction = 'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line hover:bg-icon'
+const iconAction = 'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm hover:bg-white'
 
 export function ExperienceActions({ item }: { item: ManagedExperience }) {
   const traveler = useTraveler()
@@ -20,19 +20,19 @@ export function ExperienceActions({ item }: { item: ManagedExperience }) {
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [open])
   return <>
-    <div className="flex flex-wrap items-center gap-2 text-ink">
-      <Link to={`/workspace/experiences/${item.id}/edit`} aria-label="Edit experience" title="Edit experience" className={`${iconAction} listing-flow-action border-accent bg-accent hover:brightness-95`}><Icon name="pencil" /></Link>
+    <div className="flex items-center gap-1.5 text-ink">
+      <Link to={`/workspace/experiences/${item.id}/edit`} aria-label="Edit experience" title="Edit experience" className={`${iconAction} listing-flow-action listing-edit-action border-accent bg-accent`}><Icon name="pencil" /></Link>
       <Link to={`/workspace/experiences/${item.id}/calendar`} aria-label="Experience calendar" title="Calendar" className={iconAction}><Icon name="calendar" /></Link>
-      {item.status === 'Published' && <Link to={`/experiences/${item.id}`} aria-label="View live experience" title="View live experience" className={iconAction}><Icon name="eye" /></Link>}
-      {item.status !== 'Archived' && <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>
+      {item.status === 'Published' ? <Link to={`/experiences/${item.id}`} aria-label="View live experience" title="View live experience" className={iconAction}><Icon name="eye" /></Link> : <button type="button" aria-label="View live experience" title="Available after publishing" disabled className={`${iconAction} cursor-not-allowed opacity-40`}><Icon name="eye" /></button>}
+      <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>
         <button ref={trigger} type="button" aria-label="Experience options" title="Experience options" aria-expanded={open} className={iconAction} onClick={() => setOpen(!open)}><Icon name="info" /></button>
-        {open && <div className="absolute bottom-full right-0 z-20 mb-2 w-44 rounded-xl border border-line bg-white p-1.5 shadow-lg">
-          {(item.status === 'Published' || item.status === 'Hidden') && <button type="button" className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm hover:bg-icon" onClick={() => { traveler.setExperienceVisibility(item.id, item.status === 'Hidden'); setOpen(false) }}>{item.status === 'Hidden' ? 'Show experience' : 'Hide experience'}</button>}
-          <button type="button" className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50" onClick={() => { setOpen(false); setRemoving(true) }}>Remove experience</button>
+        {open && <div className="absolute top-full right-0 z-20 mt-2 w-36 rounded-xl border border-line bg-white p-1 shadow-lg">
+          {(item.status === 'Published' || item.status === 'Hidden') && <button type="button" className="min-h-9 w-full cursor-pointer rounded-lg px-2.5 text-left text-xs hover:bg-icon" onClick={() => { traveler.setExperienceVisibility(item.id, item.status === 'Hidden'); setOpen(false) }}>{item.status === 'Hidden' ? 'Show experience' : 'Hide experience'}</button>}
+          <button type="button" className="min-h-9 w-full cursor-pointer rounded-lg px-2.5 text-left text-xs text-red-700 hover:bg-red-50" onClick={() => { setOpen(false); setRemoving(true) }}>Remove experience</button>
         </div>}
-      </div>}
+      </div>
     </div>
-    {removing && <Modal title="Remove this experience?" onClose={() => setRemoving(false)}><div className="space-y-4"><Note>It will no longer accept new bookings. Existing bookings remain unchanged.</Note><div className={actions}><Button variant="secondary" onClick={() => setRemoving(false)}>Cancel</Button><Button onClick={() => { traveler.saveExperience(item.id, { ...item, status: 'Archived' }); setRemoving(false) }}>Remove experience</Button></div></div></Modal>}
+    {removing && <Modal title="Remove this experience?" onClose={() => setRemoving(false)}><div className="space-y-4"><Note>It will no longer accept bookings. Existing bookings remain unchanged.</Note><div className={actions}><Button variant="secondary" onClick={() => setRemoving(false)}>Cancel</Button><Button onClick={() => { traveler.saveExperience(item.id, { ...item, status: 'Archived' }); setRemoving(false) }}>Remove experience</Button></div></div></Modal>}
   </>
 }
 

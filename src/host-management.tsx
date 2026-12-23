@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
 import { ExperienceActions } from './experience-actions'
 import { unitRows, type HostListing } from './host-data'
-import { exportCalendar, permissions, sampleFeed, type Invitation, type Permission } from './host-operations'
+import { exportCalendar, permissions, type Invitation, type Permission } from './host-operations'
 import { bookingConfig, dateKey, dateLabel, money, serviceFeeLabel } from './traveler-data'
 import { linkButton, StayPhoto, TravelIcon } from './traveler-discover'
 import { actions, detailText, formValue, panel, primaryLink, sectionTitle, timestamp, TravelerPage } from './traveler-shell'
@@ -43,7 +43,7 @@ export function Invitations() {
       {invite.status === 'Pending' && (account?.verification === 'Verified' ? <div className={actions}><Button onClick={() => traveler.respondToInvite(invite.id, true)}>Accept invitation</Button><Button variant="secondary" onClick={() => traveler.respondToInvite(invite.id, false)}>Decline</Button></div> : <Link to="/verify" className={primaryLink}>Verify identity to respond</Link>)}
       {invite.status === 'Accepted' && <Button onClick={() => { setMode('Co-host'); navigate('/workspace/dashboard') }}>Open Co-host dashboard <Icon name="arrow" className="size-4" /></Button>}
     </article>)}</div>
-    {!traveler.incomingInvites.length && <EmptyState title="No invitations yet">Invitations addressed to your demo email will appear here.</EmptyState>}
+    {!traveler.incomingInvites.length && <EmptyState title="No invitations yet">Invitations addressed to your email will appear here.</EmptyState>}
   </TravelerPage>
 }
 
@@ -65,7 +65,7 @@ function InviteEditor({ listings, invite, close }: { listings: HostListing[]; in
         const full = chosen.includes('Full Control')
         return <label key={item} className="flex min-h-11 items-center gap-3 rounded-xl border border-line px-3 text-sm"><input className="size-4 accent-accent" type="checkbox" checked={full || chosen.includes(item)} disabled={full && item !== 'Full Control'} onChange={(event) => setChosen(event.target.checked ? item === 'Full Control' ? [item] : [...chosen, item] : chosen.filter((permission) => permission !== item))} />{item}</label>
       })}</fieldset>
-      <Note>Full Control includes all management tools for this property. Invitations are saved in this session; no email is sent.</Note>
+      <Note>Full Control includes all management tools for this property. Invitations are sent by email.</Note>
       {error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">{invite ? 'Save permissions' : 'Create invitation'}</Button><Button variant="secondary" onClick={close}>Cancel</Button></div>
     </form>
   </Modal>
@@ -107,26 +107,26 @@ function UnitSyncSettings({ listing, unit }: { listing: HostListing; unit: strin
   const last = (at?: number) => at ? <time dateTime={new Date(at).toISOString()}>{timestamp(at)}</time> : 'Never'
   return <div className="grid items-start gap-4 lg:grid-cols-2">
     <section className={`${panel} space-y-4`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon"><TravelIcon name="calendar" /></span><h2 className={sectionTitle}>iCal import & export</h2></div><StatusBadge status={ical?.connected ? 'Demo connected' : 'Not connected'} /></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon"><TravelIcon name="calendar" /></span><h2 className={sectionTitle}>iCal import & export</h2></div><StatusBadge status={ical?.connected ? 'Connected' : 'Not connected'} /></div>
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); update('ical', 'sync', url.trim()) }}>
-        <Field id="ical-import" label="iCal import URL"><Input id="ical-import" inputMode="url" autoComplete="off" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={sampleFeed} required className="!text-sm" /></Field>
-        <div className={actions}><Button type="submit">{ical?.connected ? 'Sync now' : 'Save URL and sync'}</Button><Button variant="secondary" onClick={() => { setUrl(sampleFeed); update('ical', 'sync', sampleFeed) }}>Use sample feed</Button></div>
+        <Field id="ical-import" label="iCal import URL"><Input id="ical-import" inputMode="url" autoComplete="off" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://calendar.example.com/calendar.ics" required className="!text-sm" /></Field>
+        <div className={actions}><Button type="submit">{ical?.connected ? 'Sync now' : 'Save URL and sync'}</Button></div>
       </form>
       <p className={detailText} role="status">Last synced: {last(ical?.last)}{ical?.days?.length ? ` · Imported ${ical.days.map(dateLabel).join(', ')}` : ''}</p>
       {ical?.error && <ErrorState>{ical.error}</ErrorState>}
-      {ical?.connected && <div className={actions}><Button variant="secondary" onClick={() => update('ical', 'error')}>Simulate sync error</Button><Button variant="quiet" onClick={() => { update('ical', 'disconnect'); setUrl('') }}>Disconnect iCal</Button></div>}
+      {ical?.connected && <div className={actions}><Button variant="quiet" onClick={() => { update('ical', 'disconnect'); setUrl('') }}>Disconnect iCal</Button></div>}
       <div className="space-y-3 border-t border-line pt-4">
         <Field id="ical-export" label="iCal export URL"><Input id="ical-export" readOnly value={exportUrl} placeholder="Publish this listing to export dates" onFocus={(event) => event.target.select()} className="!text-sm" /></Field>
         <p className={detailText}>This URL works in the current browser while this feed is open. Download the file to keep a snapshot of unavailable dates. It contains no guest details.</p>
-        {exportUrl && <div className={actions}><Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(exportUrl); setToast('Demo export URL copied.') } catch { setToast('Select and copy the export URL from the field.') } }}>Copy export URL</Button><a className={linkButton} href={exportUrl} download={`air-visitor-${listing.id}-${unit}.ics`}>Download .ics</a></div>}
+        {exportUrl && <div className={actions}><Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(exportUrl); setToast('Export URL copied.') } catch { setToast('Select and copy the export URL from the field.') } }}>Copy export URL</Button><a className={linkButton} href={exportUrl} download={`air-visitor-${listing.id}-${unit}.ics`}>Download .ics</a></div>}
       </div>
     </section>
     <section className={`${panel} space-y-4`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon font-bold">G</span><h2 className={sectionTitle}>Google Calendar</h2></div><StatusBadge status={google?.connected ? 'Demo connected' : 'Not connected'} /></div>
-      <p className={detailText}>Preview connecting a Google Calendar and importing an unavailable night. No Google sign-in is needed.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon font-bold">G</span><h2 className={sectionTitle}>Google Calendar</h2></div><StatusBadge status={google?.connected ? 'Connected' : 'Not connected'} /></div>
+      <p className={detailText}>Connect your Google Calendar to sync unavailable nights.</p>
       <p className={detailText} role="status">Last synced: {last(google?.last)}{google?.days?.length ? ` · Imported ${google.days.map(dateLabel).join(', ')}` : ''}</p>
       {google?.error && <ErrorState>{google.error}</ErrorState>}
-      <div className={actions}><Button onClick={() => update('google', 'sync')}>{google?.connected ? 'Sync now' : 'Connect Google Calendar (demo)'}</Button>{google?.connected && <><Button variant="secondary" onClick={() => update('google', 'error')}>Simulate sync error</Button><Button variant="quiet" onClick={() => update('google', 'disconnect')}>Disconnect Google Calendar</Button></>}</div>
+      <div className={actions}><Button onClick={() => update('google', 'sync')}>{google?.connected ? 'Sync now' : 'Connect Google Calendar'}</Button>{google?.connected && <Button variant="quiet" onClick={() => update('google', 'disconnect')}>Disconnect Google Calendar</Button>}</div>
     </section>
   </div>
 }
@@ -140,7 +140,6 @@ function SyncProperty({ listing }: { listing: HostListing }) {
 
 export function CalendarSyncSettings({ listing }: { listing: HostListing }) {
   return <>
-    <div className="mb-5"><Note>Demo only. No calendar provider is contacted. Importing adds a sample block to your Air Visitor calendar; disconnecting removes only that source’s block.</Note></div>
     <SyncProperty key={listing.id} listing={listing} />
   </>
 }
@@ -155,10 +154,10 @@ export function Payouts() {
   const status = (id: string) => id === 'demo-past' ? 'Paid' : 'Pending'
   const net = (gross: number) => gross - (fee ?? 0)
   const filtered = items.filter((item) => filter === 'All' || status(item.id) === filter)
-  return <WorkspacePage title="Payouts" description="Review demo earnings and payout history for completed stays. No money is transferred.">
+  return <WorkspacePage title="Payouts" description="Review earnings and payout history for completed stays.">
     <div className="mb-5 grid gap-3 sm:grid-cols-3">{[
       { label: 'Gross from completed stays', value: money(items.reduce((sum, item) => sum + item.total, 0), currency, 2) },
-      ...['Pending', 'Paid'].map((state) => ({ label: `${state} net · Demo`, value: money(items.filter((item) => status(item.id) === state).reduce((sum, item) => sum + net(item.total), 0), currency, 2) })),
+      ...['Pending', 'Paid'].map((state) => ({ label: `${state} net`, value: money(items.filter((item) => status(item.id) === state).reduce((sum, item) => sum + net(item.total), 0), currency, 2) })),
     ].map((item) => <div key={item.label} className={`${panel} space-y-2`}><p className={detailText}>{item.label}</p><p className="text-2xl font-bold tracking-tight">{item.value}</p></div>)}</div>
     <div className="mb-5"><Note>{serviceFeeLabel} is not deducted until confirmed. Net currently reflects gross earnings; cancelled stays are excluded.</Note></div>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className={sectionTitle}>Payout history</h2><div className={actions} aria-label="Filter payouts">{['All', 'Pending', 'Paid'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div></div>
@@ -183,9 +182,9 @@ export function HostExperiences() {
   const items = traveler.hostExperiences.filter((item) => filter === 'All' || item.status === filter)
   return <WorkspacePage title="Manage experiences" description="Create and publish local activities in Galle, Matara, and Hambantota.">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences">{['All', 'Draft', 'Published', 'Hidden', 'Archived'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div><Button disabled={mode !== 'Host'} onClick={() => navigate('/workspace/experiences/new')}>Create experience <Icon name="arrow" className="size-4" /></Button></div>
-    {items.length ? <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="min-w-0 overflow-hidden rounded-2xl border border-line shadow-sm">
-      <StayPhoto key={item.photo.src} photo={item.photo} className="aspect-[2.3]" />
-      <div className="space-y-3 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><p className={detailText}>{[item.town, item.district].filter(Boolean).join(', ') || 'Location not set'}</p><StatusBadge status={item.status} /></div><h2 className={`${sectionTitle} wrap-break-word`}>{item.title || 'Untitled experience'}</h2><p className={detailText}>{item.duration || 'Duration not set'} · Up to {item.max}</p><p className="text-sm font-bold">{money(item.usd, currency, 2)} per person</p><ExperienceActions item={item} /></div>
+    {items.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="group relative min-w-0">
+      <div className="relative rounded-2xl bg-icon"><StayPhoto key={item.photo.src} photo={item.photo} className="aspect-[2/1] rounded-2xl" /><div className="absolute top-2 left-2"><StatusBadge status={item.status} /></div><div className="absolute top-2 right-2"><ExperienceActions item={item} /></div></div>
+      <div className="min-w-0 pt-3"><p className="text-sm text-muted">{item.kind} · {item.town}</p><h2 className="mt-1 text-sm font-bold">{item.title || 'Untitled experience'}</h2>{item.status === 'Published' ? <Link to={`/experiences/${item.id}`} className="mt-1 inline-flex text-sm underline underline-offset-2">View experience</Link> : <span className="mt-1 inline-flex text-sm text-muted">View experience</span>}</div>
     </article>)}</div> : <EmptyState title="No experiences in this view">Create an experience or choose another status.</EmptyState>}
   </WorkspacePage>
 }

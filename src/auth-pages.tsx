@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { sampleEmail, samplePassword, useDemo, type Mode } from './demo-account'
-import { Button, ErrorState, Field, Icon, Input, Note, Password } from './ui'
+import { useDemo, type Mode } from './demo-account'
+import { Button, ErrorState, Field, Icon, Input, Password } from './ui'
 
 export const textLink = 'inline-flex min-h-11 items-center rounded-md text-sm font-bold text-ink underline-offset-4 hover:underline focus-visible:underline'
 
@@ -29,7 +29,7 @@ export function Login() {
   function signIn(email: string, password: string) {
     const account = demo.signIn(email, password, role)
     if (!account) {
-      setError('That email and password don’t match. Check your details, create a demo account, or try the sample account below.')
+      setError('The email or password is incorrect. Please try again.')
       return
     }
     navigate(account.verification === 'Verified' ? '/workspace' : '/verify', { replace: true })
@@ -43,16 +43,15 @@ export function Login() {
 
   return <>
     <PageHeading eyebrow="Your Air Visitor account" title="Welcome back.">Sign in to explore stays or host in Sri Lanka’s south.</PageHeading>
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="login-form space-y-4">
       <fieldset>
-        <legend className="mb-2 text-sm font-bold">Start in</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-icon p-1">
+        <legend className="sr-only">Account mode</legend>
+        <div className="login-mode-selector grid grid-cols-2 gap-1 rounded-xl p-1.5">
           {([{ label: 'Traveler', mode: 'Traveler', icon: 'user' }, { label: 'Hoster', mode: 'Host', icon: 'home' }] as const).map((item) => <label key={item.mode} className="relative">
             <input type="radio" name="mode" checked={role === item.mode} onChange={() => setRole(item.mode)} className="peer sr-only" />
-            <span className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"><Icon name={item.icon} className="size-[17px]" />{item.label}</span>
+            <span className="login-mode-option flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"><Icon name={item.icon} className="size-[17px]" />{item.label}</span>
           </label>)}
         </div>
-        <p className="mt-2 text-sm text-muted">One account. Switch modes anytime after signing in.</p>
       </fieldset>
       <Email />
       <div>
@@ -63,7 +62,6 @@ export function Login() {
       <Button type="submit" className="relative -mt-2 min-h-13 w-full !text-base">Sign In <Icon name="arrow" className="absolute right-4 size-[19px]" /></Button>
     </form>
     <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">New to Air Visitor? <Link className={`${textLink} underline`} to="/sign-up">Create account</Link></p>
-    <div className="mt-2 text-center"><button type="button" onClick={() => signIn(sampleEmail, samplePassword)} className="inline-flex min-h-11 cursor-pointer items-center rounded-md text-sm font-bold text-ink underline underline-offset-4">Try the sample account</button></div>
   </>
 }
 
@@ -79,14 +77,14 @@ export function SignUp() {
     const name = value(data, 'name').trim()
     const phone = value(data, 'phone').trim()
     const password = value(data, 'password')
-    if (!name || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15) return setError('Enter a name and a sample mobile number with 8 to 15 digits.')
+    if (!name || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15) return setError('Enter your name and a valid mobile number.')
     if (password !== value(data, 'confirm')) return setError('The passwords don’t match.')
     if (!demo.register(name, value(data, 'email'), phone, password)) return setError('An account already exists with this email or mobile number. Sign in or reset your password instead.')
     navigate('/verify', { replace: true })
   }
 
   return <>
-    <PageHeading eyebrow="One account, every mode" title="Create account">Start with a demo account. You’ll verify your identity next.</PageHeading>
+    <PageHeading eyebrow="One account, every mode" title="Create account">Create your account to explore stays or host in Sri Lanka’s south.</PageHeading>
     <form onSubmit={submit} className="space-y-3.5">
       <Field id="name" label="Full name" icon="user"><Input id="name" name="name" placeholder="Sam Perera" autoComplete="off" className="pl-11" required /></Field>
       <Email />
@@ -97,7 +95,6 @@ export function SignUp() {
       <Button type="submit" className="min-h-13 w-full">Create account <Icon name="arrow" className="size-[18px]" /></Button>
     </form>
     <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">Already have an account? <Link className={`${textLink} underline`} to="/login">Sign in</Link></p>
-    <Note>Use sample contact details and a password you don’t use elsewhere. Demo accounts disappear when you reload.</Note>
   </>
 }
 
@@ -112,13 +109,12 @@ export function ForgotPassword() {
     <BackToLogin />
     <PageHeading eyebrow="Account recovery" title="Forgot password?">Enter the email address you use for Air Visitor.</PageHeading>
     {!sent ? <form onSubmit={(event) => { event.preventDefault(); demo.requestReset(value(new FormData(event.currentTarget), 'email')); setSent(true) }} className="space-y-4">
-      <Email placeholder={sampleEmail} />
+      <Email />
       <Button type="submit" className="min-h-13 w-full">Request reset link <Icon name="arrow" className="size-[18px]" /></Button>
     </form> : <div className="space-y-3 rounded-xl border border-line p-4">
-      <p role="status" className="text-sm leading-relaxed">If that address matches a demo account, a reset link is ready below. No email was sent.</p>
-      {demo.resetEmail ? <Link className={`${textLink} underline`} to="/reset-password">Open demo reset link <Icon name="arrow" className="ml-2 size-4" /></Link> : <Button variant="secondary" onClick={() => setSent(false)}>Try another address</Button>}
+      <p role="status" className="text-sm leading-relaxed">If an account matches this email, password reset instructions will be sent.</p>
+      {demo.resetEmail ? <Link className={`${textLink} underline`} to="/reset-password">Continue to reset password <Icon name="arrow" className="ml-2 size-4" /></Link> : <Button variant="secondary" onClick={() => setSent(false)}>Try another address</Button>}
     </div>}
-    <div className="mt-4"><Note>To try recovery without signing up, use {sampleEmail}.</Note></div>
   </>
 }
 
@@ -128,8 +124,8 @@ export function ResetPassword() {
   const [error, setError] = useState('')
   return <>
     <BackToLogin />
-    <PageHeading eyebrow="Account recovery" title="Reset password">Choose a new password for your demo account.</PageHeading>
-    {!demo.resetEmail ? <ErrorState>This demo reset link isn’t available. <Link className={`${textLink} underline`} to="/forgot-password">Request a new link</Link>.</ErrorState> : <form onSubmit={(event) => {
+    <PageHeading eyebrow="Account recovery" title="Reset password">Choose a new password for your account.</PageHeading>
+    {!demo.resetEmail ? <ErrorState>This reset link has expired or is invalid. <Link className={`${textLink} underline`} to="/forgot-password">Request a new link</Link>.</ErrorState> : <form onSubmit={(event) => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
       const password = value(data, 'password')

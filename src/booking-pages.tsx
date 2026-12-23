@@ -35,10 +35,10 @@ export function BookingsPage() {
           return <article className={`${panel} flex flex-wrap items-center justify-between gap-3`} key={request.id}><div><StatusBadge status={request.status} /><h2 className={`${sectionTitle} my-2`}>{property.name}</h2><StayFacts stay={request} /></div><Link to={`/requests/${request.id}`} className={linkButton}>View request <Icon name="arrow" className="size-4" /></Link></article>
         }) : groups[tab].map((trip) => {
           const property = traveler.propertyById(trip.propertyId)!
-          return <article className="grid min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-sm sm:grid-cols-[160px_1fr]" key={trip.id}>
-            <StayPhoto photo={property.photos[0]} className="h-40 sm:h-full" />
-            <div className="space-y-3 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><p className={`${detailText} flex items-center gap-1.5`}><Icon name="pin" className="size-4" />{property.town}, {property.district}</p><StatusBadge status={trip.cancelled ? 'Cancelled' : trip.end <= today ? 'Completed' : 'Confirmed'} /></div>
-              <div><h2 className={`${sectionTitle} mb-1`}>{property.name}</h2><StayFacts stay={trip} /></div>
+          return <article className="booking-summary-card" key={trip.id}>
+            <StayPhoto photo={property.photos[0]} className="booking-summary-photo" />
+            <div className="booking-summary-content"><div className="flex flex-wrap items-center justify-between gap-3"><p className="booking-summary-location"><Icon name="pin" className="size-4 shrink-0" />{property.town}, {property.district}</p><StatusBadge status={trip.cancelled ? 'Cancelled' : trip.end <= today ? 'Completed' : 'Confirmed'} /></div>
+              <div className="space-y-1.5"><h2 className="booking-summary-title">{property.name}</h2><StayFacts stay={trip} /></div>
               <div className={actions}><Link className={linkButton} to={`/bookings/${trip.id}`}>View booking <Icon name="arrow" className="size-4" /></Link>{tab === 'Past' && !traveler.reviews.some((review) => review.tripId === trip.id) && <Link className={primaryLink} to={`/bookings/${trip.id}/review`}>Write a review</Link>}</div>
             </div>
           </article>
@@ -46,12 +46,12 @@ export function BookingsPage() {
         {activities.map((reservation) => {
           const item = traveler.experienceById(reservation.experienceId)
           const trip = traveler.myTrips.find((entry) => entry.id === reservation.tripId)
-          return <article key={reservation.id} className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
-            <div><StatusBadge status={reservation.day < today ? 'Completed experience' : 'Confirmed experience'} /><h2 className={`${sectionTitle} mt-2`}>{item?.title ?? 'Local experience'}</h2><p className={detailText}>{dateLabel(reservation.day)} · {reservation.guests} participants · {money(reservation.total, currency, 2)}</p>{trip && <Link to={`/bookings/${trip.id}`} className="inline-flex min-h-11 items-center text-sm font-bold underline">{trip.cancelled ? 'Originally linked to a cancelled stay' : 'View linked stay'}</Link>}</div>
-            {item?.status === 'Published' && <Link className={linkButton} to={`/experiences/${item.id}`}>Experience details</Link>}
+          return <article key={reservation.id} className="booking-summary-card booking-experience-card">
+            {item && <StayPhoto photo={item.photo} className="booking-summary-photo" />}
+            <div className="booking-summary-content"><div className="flex flex-wrap items-center justify-between gap-3"><p className="booking-summary-location">{item?.kind ?? 'Local experience'}</p><StatusBadge status={reservation.day < today ? 'Completed' : 'Confirmed'} /></div><h2 className="booking-summary-title">{item?.title ?? 'Local experience'}</h2><p className="booking-summary-facts">{dateLabel(reservation.day)} <span aria-hidden="true">·</span> {reservation.guests} {reservation.guests === 1 ? 'participant' : 'participants'} <span aria-hidden="true">·</span> {money(reservation.total, currency, 2)}</p><div className="booking-summary-links">{trip && <Link to={`/bookings/${trip.id}`}>{trip.cancelled ? 'Originally linked to a cancelled stay' : 'View linked stay'}</Link>}{item?.status === 'Published' && <Link className={linkButton} to={`/experiences/${item.id}`}>Experience details <Icon name="arrow" className="size-4" /></Link>}</div></div>
           </article>
         })}
-        {!groups[tab].length && !activities.length && <EmptyState title={`No ${tab === 'Requests' ? 'booking requests' : `${tab.toLowerCase()} bookings`} yet`}>Your reservations and requests will appear here during this session.</EmptyState>}
+        {!groups[tab].length && !activities.length && <EmptyState title={`No ${tab === 'Requests' ? 'booking requests' : `${tab.toLowerCase()} bookings`} yet`}>Your reservations and requests will appear here.</EmptyState>}
       </div>
       <aside className="space-y-3 rounded-2xl bg-icon p-5"><span className="grid size-10 place-items-center rounded-xl bg-white"><TravelIcon name="map" /></span><h2 className={sectionTitle}>Make more of your trip</h2><p className={detailText}>Explore the south with a local guide in Galle, Matara, or Hambantota.</p><Link to="/workspace/experiences" className={linkButton}>Explore experiences <Icon name="arrow" className="size-4" /></Link></aside>
     </div>
@@ -65,7 +65,7 @@ export function BookingDetail() {
   const [modal, setModal] = useState<'cancel' | 'report' | null>(null)
   const [error, setError] = useState('')
   const trip = traveler.myTrips.find((item) => item.id === id)
-  if (!trip) return <TravelerPage title="Booking not found" description="This reservation isn’t available in your current demo session." back={{ to: bookingHome, label: 'Back to bookings' }} />
+  if (!trip) return <TravelerPage title="Booking not found" description="This reservation may have been removed or the link may be out of date." back={{ to: bookingHome, label: 'Back to bookings' }} />
   const property = traveler.propertyById(trip.propertyId)!
   const past = trip.end <= dateKey()
   const status = trip.cancelled ? 'Cancelled' : past ? 'Completed' : 'Confirmed'
@@ -83,7 +83,7 @@ export function BookingDetail() {
       </article>
       <div className="space-y-4">
         <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Payment and cancellation</h2><p className={detailText}>{refundRule(trip.policy ?? property)}</p>
-          <dl className="space-y-2 text-sm"><div className="flex justify-between gap-3"><dt>Stay total ({currency})</dt><dd className="font-bold">{money(trip.total, currency, 2)}</dd></div>{trip.cancelled && <div className="flex justify-between gap-3"><dt>Demo refund</dt><dd className="font-bold">{money(trip.refund ?? 0, currency, 2)}</dd></div>}</dl>
+          <dl className="space-y-2 text-sm"><div className="flex justify-between gap-3"><dt>Stay total ({currency})</dt><dd className="font-bold">{money(trip.total, currency, 2)}</dd></div>{trip.cancelled && <div className="flex justify-between gap-3"><dt>Refund</dt><dd className="font-bold">{money(trip.refund ?? 0, currency, 2)}</dd></div>}</dl>
           <div className={actions}>{!trip.cancelled && trip.start >= dateKey() && <Button variant="secondary" onClick={() => setModal('cancel')}>Cancel booking</Button>}<Button variant="secondary" onClick={() => { setError(''); setModal('report') }}>{traveler.complaints[trip.id] ? 'View or update report' : 'Report a problem'}</Button></div>
         </section>
         <section className={`${panel} space-y-3`}>
@@ -95,11 +95,11 @@ export function BookingDetail() {
         </section>
       </div>
     </div>
-    {modal === 'cancel' && <Modal title="Cancel this booking?" onClose={() => setModal(null)}><div className="space-y-4"><p className={detailText}>{refundRule(trip.policy ?? property)}</p><Note><strong className="text-ink">Demo refund: {money(refund, currency, 2)}.</strong> Cancelling releases the stay dates. Any separate experience reservation remains confirmed.</Note>
+    {modal === 'cancel' && <Modal title="Cancel this booking?" onClose={() => setModal(null)}><div className="space-y-4"><p className={detailText}>{refundRule(trip.policy ?? property)}</p><Note><strong className="text-ink">Estimated refund: {money(refund, currency, 2)}.</strong> Cancelling releases the stay dates. Any separate experience reservation remains confirmed.</Note>
       <div className={actions}><Button variant="secondary" onClick={() => setModal(null)}>Keep booking</Button><Button onClick={() => { traveler.cancelTrip(trip.id); setModal(null) }}>Confirm cancellation</Button></div>
     </div></Modal>}
-    {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, text); demo.setToast('Report saved in this demo.'); setModal(null) }}>
-      <Field id="problem-report" label="What happened?"><TextArea id="problem-report" name="report" required defaultValue={traveler.complaints[trip.id]} /></Field><Note>This is saved in the demo only; it isn’t sent to a support team.</Note>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Save report</Button>
+    {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, text); demo.setToast('Your report has been submitted.'); setModal(null) }}>
+      <Field id="problem-report" label="What happened?"><TextArea id="problem-report" name="report" required defaultValue={traveler.complaints[trip.id]} /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Save report</Button>
     </form></Modal>}
   </TravelerPage>
 }
@@ -112,13 +112,13 @@ export function ReviewPage() {
   const trip = traveler.myTrips.find((item) => item.id === id)
   const submitted = traveler.reviews.some((item) => item.tripId === id)
   const allowed = trip && !trip.cancelled && trip.end <= dateKey()
-  return <TravelerPage title={submitted ? 'Review published' : 'Write a review'} description={submitted ? 'Your review now appears on the property page for this session.' : allowed ? `Share how your stay at ${traveler.propertyById(trip.propertyId)?.name} went.` : 'You can only review your own completed stays.'} back={{ to: trip ? `/bookings/${trip.id}` : bookingHome, label: trip ? 'Back to booking' : 'Back to bookings' }}>
+  return <TravelerPage title={submitted ? 'Review published' : 'Write a review'} description={submitted ? 'Your review now appears on the property page.' : allowed ? `Share how your stay at ${traveler.propertyById(trip.propertyId)?.name} went.` : 'You can only review your own completed stays.'} back={{ to: trip ? `/bookings/${trip.id}` : bookingHome, label: trip ? 'Back to booking' : 'Back to bookings' }}>
     {submitted && trip ? <Link className={primaryLink} to={`/stays/${trip.propertyId}#reviews`}>View property reviews</Link> : allowed && <form className={`${panel} max-w-2xl space-y-4`} onSubmit={(event) => {
       event.preventDefault()
       if (!traveler.writeReview(trip.id, rating, formValue(new FormData(event.currentTarget), 'review'))) setError('Choose a star rating and enter your review.')
     }}>
       <fieldset><legend className="mb-2 text-sm font-bold">Overall rating</legend><div className="flex flex-wrap gap-1">{[1, 2, 3, 4, 5].map((number) => <label className="relative" key={number}><input className="peer sr-only" type="radio" name="stars" value={number} checked={rating === number} onChange={() => setRating(number)} aria-label={`${number} ${number === 1 ? 'star' : 'stars'}`} /><span className={`grid size-11 cursor-pointer place-items-center rounded-lg border border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${rating >= number ? 'bg-icon text-ink' : 'text-muted'}`}><TravelIcon name="star" filled={rating >= number} /></span></label>)}</div></fieldset>
-      <Field id="review-text" label="Your review"><TextArea id="review-text" name="review" required placeholder="What should other travelers know?" /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Publish demo review</Button>
+      <Field id="review-text" label="Your review"><TextArea id="review-text" name="review" required placeholder="What should other travelers know?" /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Publish review</Button>
     </form>}
   </TravelerPage>
 }

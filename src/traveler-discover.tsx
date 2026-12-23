@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { PageHeading, textLink } from './auth-pages'
 import { useDemo } from './demo-account'
 import SouthernMap, { fullMap, inView } from './southern-map'
 import { districts, listingTypes, money, offers, propertyRating, type Photo, type Property } from './traveler-data'
 import { useTraveler } from './traveler-state'
-import { Button, EmptyState, Icon, Modal, selectStyle } from './ui'
+import { Button, EmptyState, Icon, selectStyle } from './ui'
 
 export const travelerWidth = 'mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-9 lg:px-12'
 export const linkButton = `${textLink} justify-center gap-2 rounded-xl border border-line bg-white px-4 no-underline hover:bg-icon hover:no-underline`
@@ -98,7 +98,13 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   const [pin, setPin] = useState('')
   const [highlight, setHighlight] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
+  const [minPriceDraft, setMinPriceDraft] = useState('')
   const [priceDraft, setPriceDraft] = useState('')
+  const [districtDraft, setDistrictDraft] = useState('')
+  const [guestDraft, setGuestDraft] = useState('')
+  const [amenitiesDraft, setAmenitiesDraft] = useState<string[]>([])
+  const filterRoot = useRef<HTMLDivElement>(null)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const district = params.get('district') ?? ''
   const type = params.get('type') ?? ''
   const experienceView = !map && !saved && params.get('view') === 'experiences'
@@ -106,13 +112,15 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   const start = parseDate(params.get('in'))
   const end = parseDate(params.get('out'))
   const guests = Math.min(6, Math.max(1, Math.floor(Number(params.get('guests')) || 1)))
+  const minimum = Number(params.get('min')) || 0
   const ceiling = Number(params.get('max')) || Infinity
+  const selectedAmenities = (params.get('amenities') ?? '').split(',').filter(Boolean)
   const query = saved ? '' : (params.get('q') ?? '').trim().toLowerCase().replace(/,?\s+sri lanka$/, '')
   const outside = (district && !districts.some((name) => name === district)) || (query && !properties.some((property) => labelMatch(property, query)))
   const filtered = outside ? [] : properties.flatMap((property) => {
-    if ((saved && !wishlist.includes(property.id)) || (district && property.district !== district) || !labelMatch(property, query)) return []
+    if ((saved && !wishlist.includes(property.id)) || (district && property.district !== district) || !labelMatch(property, query) || (selectedAmenities.length && !selectedAmenities.every((item) => property.amenities.some((amenity) => amenity.toLowerCase() === item.toLowerCase())))) return []
     const offer = offers(property, type, guests, start, end, trips)[0]
-    return offer && offer.usd <= ceiling ? [{ property, usd: offer.usd }] : []
+    return offer && offer.usd >= minimum && offer.usd <= ceiling ? [{ property, usd: offer.usd }] : []
   })
   const visible = map ? filtered.filter(({ property }) => inView(camera, property)) : filtered
   const shownPin = visible.find(({ property }) => property.id === pin)
@@ -123,11 +131,49 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
     setHighlight('')
   }, [query, district, start, end, guests])
 
-  function update(key: string, value: string) {
+  useEffect(() => {
+    if (!filterOpen) return
+    function dismiss(event: PointerEvent) {
+      if (!filterRoot.current?.contains(event.target as Node)) setFilterOpen(false)
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') { setFilterOpen(false); filterButton.current?.focus() }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [filterOpen])
+
+  function openFilters() {
+    setMinPriceDraft(params.get('min') ?? '')
+    setPriceDraft(params.get('max') ?? '')
+    setDistrictDraft(params.get('district') ?? '')
+    setGuestDraft(params.get('guests') ?? '')
+    setAmenitiesDraft((params.get('amenities') ?? '').split(',').filter(Boolean))
+    setFilterOpen(true)
+  }
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
+    for (const [key, value] of [['min', minPriceDraft], ['max', priceDraft], ['district', districtDraft], ['guests', guestDraft], ['amenities', amenitiesDraft.join(',')]]) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
     setParams(next, { replace: true, preventScrollReset: true })
+    setFilterOpen(false)
+  }
+  function clearFilters() {
+    const next = new URLSearchParams(params)
+    for (const key of ['min', 'max', 'district', 'guests', 'amenities']) next.delete(key)
+    setParams(next, { replace: true, preventScrollReset: true })
+    setMinPriceDraft('')
+    setPriceDraft('')
+    setDistrictDraft('')
+    setGuestDraft('')
+    setAmenitiesDraft([])
   }
   function category(id: string) {
     const next = new URLSearchParams(params)
@@ -160,9 +206,21 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
         })}
       </div>
       </div>
-      {!experienceView && <Button variant="secondary" aria-haspopup="dialog" className="mb-2 shrink-0 self-end !rounded-xl !px-2.5 sm:!px-4 lg:absolute lg:right-0 lg:mb-0 lg:self-auto" onClick={() => { setPriceDraft(params.get('max') ?? ''); setFilterOpen(true) }}><Icon name="sliders" className="size-4" />Filters{params.has('max') && <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent">1</span>}</Button>}
+      {!experienceView && <div ref={filterRoot} className="relative mb-2 shrink-0 self-end lg:absolute lg:right-0 lg:mb-0 lg:self-auto">
+        <Button ref={filterButton} variant="secondary" aria-haspopup="dialog" aria-expanded={filterOpen} aria-controls={filterOpen ? 'discover-filters' : undefined} className="!rounded-xl !px-2.5 sm:!px-4" onClick={() => filterOpen ? setFilterOpen(false) : openFilters()}><Icon name="sliders" className="size-4" />Filters{(params.has('min') || params.has('max') || params.has('district') || params.has('guests') || params.has('amenities')) && <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent">{[params.has('min') || params.has('max'), params.has('district'), params.has('guests'), params.has('amenities')].filter(Boolean).length}</span>}</Button>
+        {filterOpen && <div id="discover-filters" role="dialog" aria-label="Stay filters" className="absolute top-full right-0 z-30 mt-2 max-h-[min(80vh,42rem)] w-[min(22rem,calc(100vw-2.5rem))] overflow-y-auto rounded-2xl border border-line bg-white p-4 shadow-xl sm:p-5">
+          <form className="space-y-4" onSubmit={applyFilters}>
+            <div className="flex items-center justify-between"><h2 className="text-base font-bold">Filters</h2><button type="button" aria-label="Close filters" className="grid size-9 place-items-center rounded-full text-muted hover:bg-icon hover:text-ink" onClick={() => setFilterOpen(false)}><Icon name="close" className="size-4" /></button></div>
+            <Field id="filter-district" label="District"><select id="filter-district" className={`${selectStyle} w-full`} value={districtDraft} onChange={(event) => setDistrictDraft(event.target.value)}><option value="">Any district</option>{districts.map((item) => <option key={item}>{item}</option>)}</select></Field>
+            <Field id="filter-guests" label="Guests"><select id="filter-guests" className={`${selectStyle} w-full`} value={guestDraft} onChange={(event) => setGuestDraft(event.target.value)}><option value="">Any number</option>{Array.from({ length: 6 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? 'guest' : 'guests'}</option>)}</select></Field>
+            <fieldset className="space-y-2"><legend className="text-sm font-bold">Price per night</legend><div className="grid grid-cols-2 gap-3"><Field id="filter-min-price" label="Minimum"><Input id="filter-min-price" type="number" min="0" step="1" placeholder="No minimum" value={minPriceDraft} onChange={(event) => setMinPriceDraft(event.target.value)} /></Field><Field id="filter-max-price" label="Maximum"><Input id="filter-max-price" type="number" min="0" step="1" placeholder="No maximum" value={priceDraft} onChange={(event) => setPriceDraft(event.target.value)} /></Field></div></fieldset>
+            <fieldset><legend className="mb-2 text-sm font-bold">Amenities</legend><div className="grid grid-cols-2 gap-2">{['Wi-Fi', 'Pool', 'Kitchen', 'Air conditioning', 'Free parking', 'Beach access'].map((item) => <label key={item} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-1 text-xs text-ink"><input type="checkbox" className="size-4 accent-accent" checked={amenitiesDraft.includes(item)} onChange={() => setAmenitiesDraft((current) => current.includes(item) ? current.filter((amenity) => amenity !== item) : [...current, item])} />{item}</label>)}</div></fieldset>
+            <div className="flex items-center justify-between gap-2 border-t border-line pt-3"><Button type="button" variant="quiet" onClick={clearFilters}>Clear all</Button><Button type="submit">Show stays</Button></div>
+          </form>
+        </div>}
+      </div>}
     </div>}
-    {map || saved ? <div className={map ? 'mt-5' : ''}><PageHeading eyebrow="Southern Province, Sri Lanka" title={saved ? 'Your wishlist' : 'Search the south'}>{saved ? 'All the stays you’ve saved in this demo.' : 'Browse stays in Galle, Matara, and Hambantota.'}</PageHeading></div> :
+    {map || saved ? <div className={map ? 'mt-5' : ''}><PageHeading eyebrow="Southern Province, Sri Lanka" title={saved ? 'Your wishlist' : 'Search the south'}>{saved ? 'All the stays you’ve saved.' : 'Browse stays in Galle, Matara, and Hambantota.'}</PageHeading></div> :
       <div className="pt-6">
         <p className="flex items-center gap-1.5 text-sm font-bold text-muted"><Icon name="pin" className="size-4" /> Southern Province, Sri Lanka</p>
         <h1 tabIndex={-1} className="mt-1 text-[clamp(1.55rem,3vw,2.5rem)] leading-tight font-extrabold tracking-[-.045em]">Find your place on the south coast.</h1>
@@ -182,14 +240,6 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
         Explore map <Icon name="arrow" className="size-5" />
       </Link>
     </section>}
-    {filterOpen && <Modal title="Filters" onClose={() => setFilterOpen(false)}>
-      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); update('max', priceDraft); setFilterOpen(false) }}>
-        <label className="block text-sm font-bold">Maximum nightly price<select className={`${selectStyle} mt-2 w-full`} value={priceDraft} onChange={(event) => setPriceDraft(event.target.value)}>
-          <option value="">Any price</option>{[75, 100, 150, 250].map((price) => <option value={price} key={price}>Up to {money(price, demo.currency)} / night</option>)}
-        </select></label>
-        <div className="flex justify-between gap-2"><Button variant="quiet" onClick={() => setPriceDraft('')}>Clear filter</Button><Button type="submit">Apply filters</Button></div>
-      </form>
-    </Modal>}
     {experienceView ? <Experiences standalone /> : <>
     <div className="my-5 flex flex-wrap items-center justify-between gap-2">
       {map || saved ? <p role="status" className="text-sm text-muted">{visible.length} {visible.length === 1 ? 'stay' : 'stays'} {map ? 'in this map area' : 'saved'}</p> :

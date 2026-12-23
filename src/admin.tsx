@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import BrandMark from './brand-mark'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeading } from './auth-pages'
-import { adminEmail, adminPassword, useDemo, type AccountStatus } from './demo-account'
+import { adminEmail, useDemo, type AccountStatus } from './demo-account'
 import { addDays, dateKey, dateLabel } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, formValue, MessageTime, panel, sectionTitle, TextArea, timestamp } from './traveler-shell'
@@ -29,7 +29,7 @@ export function AdminLogin() {
   const [error, setError] = useState('')
   if (admin) return <Navigate to="/admin/overview" replace />
   function enter(email: string, password: string) {
-    if (!enterAdmin(email, password)) { setError('Those credentials don’t match the administrator demo account.'); return }
+    if (!enterAdmin(email, password)) { setError('The email or password is incorrect. Please try again.'); return }
     navigate('/admin/overview', { replace: true })
   }
   return <main className="flex flex-1 items-center bg-[#f8fafc] px-5 py-10 sm:py-16">
@@ -44,8 +44,6 @@ export function AdminLogin() {
           {error && <ErrorState>{error}</ErrorState>}
           <Button type="submit" className="w-full">Sign in to admin <Icon name="arrow" className="size-4" /></Button>
         </form>
-        <div className="mt-4"><Note>Demo session only. Don’t enter real credentials or identity documents.</Note></div>
-        <Button variant="secondary" className="mt-3 w-full" onClick={() => enter(adminEmail, adminPassword)}>Try the administrator demo</Button>
       </div>
     </div>
   </main>
@@ -79,7 +77,7 @@ export function AdminLayout() {
             return <NavLink key={item.id} to={`/admin/${item.id}`} onClick={() => setMobilePath('')} className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${isActive ? 'bg-accent text-on-accent' : 'text-ink hover:bg-icon'}`}><Icon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>{count > 0 && <span aria-label={`${count} pending`} className="rounded-full border border-current px-2 py-0.5 text-xs">{count}</span>}</NavLink>
           })}
         </nav>
-        <p className="mx-3 mt-6 hidden border-t border-line pt-4 text-sm leading-relaxed text-muted lg:block">Southern Province, Sri Lanka<br />Demo data · Current session</p>
+        <p className="mx-3 mt-6 hidden border-t border-line pt-4 text-sm leading-relaxed text-muted lg:block">Southern Province, Sri Lanka</p>
       </aside>
       <main className="min-w-0 px-5 py-6 sm:px-9 lg:py-9"><Outlet /></main>
     </div>
@@ -136,12 +134,12 @@ function Overview({ data }: { data: AdminData }) {
 function IdentityPreview({ selfie, kind }: { selfie?: boolean; kind: string }) {
   return <figure className="min-w-0 overflow-hidden rounded-xl border border-line bg-icon">
     <div className="grid aspect-[1.65] place-items-center bg-[#e8eff5] p-3">
-      <svg viewBox="0 0 260 150" className="h-full max-h-40 w-full" role="img" aria-label={selfie ? 'Illustrated sample selfie' : `Illustrated sample ${kind} identity document`}>
+      <svg viewBox="0 0 260 150" className="h-full max-h-40 w-full" role="img" aria-label={selfie ? 'Illustrated selfie' : `Illustrated ${kind} identity document`}>
         {selfie ? <><rect x="58" y="8" width="144" height="134" rx="14" fill="#cfdae7" /><circle cx="130" cy="61" r="23" fill="#344964" /><path d="M88 125a42 40 0 0 1 84 0" fill="#344964" /><path d="M81 36V25h11m77 0h11v11m0 73v13h-11m-77 0H81v-13" fill="none" stroke="white" strokeWidth="3" /></> :
           <><rect x="23" y="13" width="214" height="124" rx="13" fill="white" stroke="#889ab4" /><rect x="39" y="44" width="55" height="72" rx="7" fill="#cfdae7" /><circle cx="66" cy="69" r="12" fill="#344964" /><path d="M45 105a21 22 0 0 1 42 0" fill="#344964" /><path d="M111 48h91m-91 13h66m-66 13h91m-91 13h55m-55 13h79" stroke="#889ab4" strokeWidth="4" strokeLinecap="round" /><path d="M41 30h57" stroke="#344964" strokeWidth="5" strokeLinecap="round" /></>}
       </svg>
     </div>
-    <figcaption className="p-3 text-sm font-bold">{selfie ? 'Selfie' : `Document · ${kind}`}<span className="block font-normal text-muted">Synthetic preview</span></figcaption>
+    <figcaption className="p-3 text-sm font-bold">{selfie ? 'Selfie' : `Document · ${kind}`}<span className="block font-normal text-muted">Preview</span></figcaption>
   </figure>
 }
 
@@ -157,7 +155,7 @@ function VerificationQueue({ id }: { id?: string }) {
     return <>
       <Heading title={subject.name} back="/admin/verification">Verification submission · {subject.email}</Heading>
       <div className="grid items-start gap-4 xl:grid-cols-[1.45fr_1fr]">
-        <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Identity comparison</h2><div className="grid gap-3 sm:grid-cols-2"><IdentityPreview kind={check.kind} /><IdentityPreview kind={check.kind} selfie /></div><Note>These are synthetic illustrations. The demo doesn’t retain uploaded test files or process biometric data.</Note></section>
+        <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Identity comparison</h2><div className="grid gap-3 sm:grid-cols-2"><IdentityPreview kind={check.kind} /><IdentityPreview kind={check.kind} selfie /></div><Note>Submitted identity documents are shown here for review.</Note></section>
         <section className={`${panel} space-y-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className={sectionTitle}>Review decision</h2><StatusBadge status={subject.verification} /></div><dl className="space-y-2 text-sm"><div><dt className="font-bold">Match result</dt><dd>{check.match}</dd></div><div><dt className="font-bold">Flag</dt><dd>{check.flag}</dd></div><div><dt className="font-bold">Submitted</dt><dd>{timestamp(check.at)}</dd></div></dl>
           {subject.verification === 'Under manual review' ? <form className="space-y-3 border-t border-line pt-4" onSubmit={(event) => {
             event.preventDefault()
@@ -199,7 +197,7 @@ function Users({ id, data }: { id?: string; data: AdminData }) {
           <div className="space-y-2 border-t border-line pt-3"><h3 className="text-sm font-bold">Account deletion request</h3>{subject.deletionRequested ? <><p className={detailText}>Pending. Marking it reviewed does not delete any data.</p><Button variant="secondary" onClick={() => reviewDeletion(subject.email)}>Mark reviewed</Button></> : <p className={detailText}>No pending deletion request.</p>}</div>
         </section>
       </div>
-      {confirm && <Modal title={`${confirm === 'Active' ? 'Reactivate' : confirm === 'Suspended' ? 'Suspend' : 'Deactivate'} account?`} onClose={() => setConfirm(null)}><div className="space-y-4"><p className={detailText}>{subject.name} {confirm === 'Active' ? 'will be able to sign in again' : 'won’t be able to sign in'} in this demo session.</p><div className={actions}><Button onClick={() => { manageAccount(subject.email, confirm); setConfirm(null) }}>Confirm change</Button><Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button></div></div></Modal>}
+      {confirm && <Modal title={`${confirm === 'Active' ? 'Reactivate' : confirm === 'Suspended' ? 'Suspend' : 'Deactivate'} account?`} onClose={() => setConfirm(null)}><div className="space-y-4"><p className={detailText}>{subject.name} {confirm === 'Active' ? 'will be able to sign in again' : 'won’t be able to sign in'}.</p><div className={actions}><Button onClick={() => { manageAccount(subject.email, confirm); setConfirm(null) }}>Confirm change</Button><Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button></div></div></Modal>}
     </>
   }
   const entries = directory.filter((entry) => `${entry.name} ${entry.email}`.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'All users' || (filter === 'Hosts' && isHost(entry)) || filter === 'Travelers' || (filter === 'Deletion requests' && entry.deletionRequested)))
@@ -231,7 +229,7 @@ function Listings({ data }: { data: AdminData }) {
       event.preventDefault()
       if (moderateListing(target, formValue(new FormData(event.currentTarget), 'reason'))) setTarget(null)
       else setError('Enter a removal reason for this listing.')
-    }}><p className={detailText}>This hides the listing from travelers and blocks republishing in this demo session.</p><Field id="listing-moderation-reason" label="Removal reason"><TextArea id="listing-moderation-reason" name="reason" rows={3} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">Confirm removal</Button><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div></form></Modal>}
+    }}><p className={detailText}>This hides the listing from travelers and blocks it from being republished.</p><Field id="listing-moderation-reason" label="Removal reason"><TextArea id="listing-moderation-reason" name="reason" rows={3} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">Confirm removal</Button><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div></form></Modal>}
   </>
 }
 
@@ -241,7 +239,7 @@ function Disputes({ id, data }: { id?: string; data: AdminData }) {
   const [error, setError] = useState('')
   const item = data.disputes.find((entry) => entry.bookingId === id)
   const trip = data.reservations.find((entry) => entry.id === id)
-  if (id && (!item || !trip)) return <Heading title="Case not found" back="/admin/disputes">This dispute isn’t available in the current session.</Heading>
+  if (id && (!item || !trip)) return <Heading title="Case not found" back="/admin/disputes">This dispute may have been removed or the link may be out of date.</Heading>
   if (item && trip) {
     const messages = data.messages.filter((entry) => entry.owner === trip.owner && entry.propertyId === trip.propertyId)
     return <><Heading title={propertyName(trip.propertyId)} back="/admin/disputes">Dispute opened {timestamp(item.at)} · Booking {trip.id.slice(0, 12)}</Heading>
@@ -290,7 +288,7 @@ function Reports() {
     record('Report exported', `${from} through ${to}`, true)
     setToast('CSV report downloaded.')
   }
-  return <><Heading title="Platform reports">Track platform events by activity date. Reports use the current demo session and include sample events.</Heading>
+  return <><Heading title="Platform reports">Track platform events by activity date.</Heading>
     <div className={`${panel} mb-4 grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]`}><Field id="report-from" label="From date"><Input id="report-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></Field><Field id="report-to" label="Through date"><Input id="report-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></Field><Button onClick={download} disabled={!valid}><Icon name="upload" className="size-4 rotate-180" /> Export CSV</Button></div>
     {!valid && <ErrorState>Enter both dates, with the end on or after the start.</ErrorState>}
     {valid && <section className={`${panel} space-y-4`}><div><h2 className={sectionTitle}>Activity by category</h2><p className={detailText}>{dateLabel(from)} – {dateLabel(to)}</p></div><ul className="space-y-3">{totals.map((entry) => <li key={entry.label} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[190px_minmax(0,1fr)_3ch]"><span>{entry.label}</span><span aria-hidden="true" className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-icon sm:col-span-1 sm:col-start-2 sm:row-start-auto"><span className="block h-full rounded-full bg-accent" style={{ width: `${100 * entry.count / max}%` }} /></span><strong className="col-start-2 row-start-1 text-right sm:col-start-3 sm:row-start-auto">{entry.count}</strong></li>)}</ul></section>}

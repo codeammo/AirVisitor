@@ -37,7 +37,6 @@ const dateHead = (date: string) => new Intl.DateTimeFormat('en', { timeZone: 'UT
 const options: { action: CalendarAction; label: string; host?: boolean }[] = [
   { action: 'block', label: 'Block dates' }, { action: 'unblock', label: 'Remove manual block' },
   { action: 'price', label: 'Set nightly price', host: true }, { action: 'reset-price', label: 'Use base nightly price', host: true },
-  { action: 'sync', label: 'Simulate an external calendar block', host: true }, { action: 'clear-sync', label: 'Remove simulated external block', host: true },
 ]
 
 function CalendarGrid({ listing }: { listing: HostListing }) {
@@ -101,7 +100,7 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
       </> : <EmptyState title="No booking options yet">Add a full-property option or room in the listing editor.</EmptyState>}
       <ul className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-muted sm:text-sm" aria-label="Calendar legend">{(Object.keys(statusDots) as CellStatus[]).map((label) => <li className="flex items-center gap-2" key={label}><span aria-hidden="true" className={`size-2 rounded-full ${statusDots[label]}`} />{label}</li>)}</ul>
     </section>
-    <Note>Booking the full property blocks all linked rooms. Booking or blocking a room blocks the full property but leaves other rooms unaffected. External blocks are simulated in this demo; no calendar is connected.</Note>
+    <Note>Booking the full property blocks all linked rooms. Booking or blocking a room blocks the full property but leaves other rooms unaffected.</Note>
     {editor && <Modal title="Edit calendar dates" onClose={() => setEditor(null)}>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault()

@@ -12,7 +12,7 @@ type Props = {
 }
 
 const linkStyle = "inline-flex min-h-11 items-center rounded-md text-sm font-bold text-ink underline-offset-4 hover:underline"
-const inputStyle = "min-h-[50px] w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted hover:border-muted"
+const inputStyle = "min-h-[50px] w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted"
 const buttonStyle = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-winter px-4 text-base font-bold text-white hover:bg-[#34599b]"
 
 function AuthIcon({ name }: { name: IconName | "lock" | "user" | "back" }) {
@@ -166,7 +166,7 @@ export default function LoginPage({ page, accounts, setAccounts, onLogin }: Prop
           {back}
           <Heading eyebrow="Account recovery" title="Forgot password?">Enter the email address you use for Air Visitor.</Heading>
           {!sent ? <form key={page} onSubmit={submit} className="space-y-4">{emailField}{errorState}<button type="submit" className={buttonStyle}>Request reset link <Icon name="arrow" size={18} /></button></form> : <div className="space-y-3 rounded-xl border border-line p-4">
-            <p role="status" className="text-sm leading-relaxed">{resetEmail ? "A reset link is ready for this account." : "No matching account was found in this session."}</p>
+            <p role="status" className="text-sm leading-relaxed">{resetEmail ? "A reset link is ready for this account." : "No account was found with that email address."}</p>
             {resetEmail ? <a href="#/reset-password" onClick={() => setError("")} className={`${linkStyle} underline`}>Open reset link <Icon name="arrow" size={16} /></a> : <button type="button" onClick={() => setSent(false)} className={linkStyle}>Try another address</button>}
           </div>}
         </>}

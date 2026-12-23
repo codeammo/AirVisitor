@@ -25,7 +25,6 @@ export function hasPermission(invites: Invitation[], propertyId: string, recipie
 
 export type SyncSource = { url?: string; connected?: boolean; last?: number; error?: string; days?: string[] }
 export type UnitSync = { ical?: SyncSource; google?: SyncSource }
-export const sampleFeed = 'https://calendar.example/air-visitor-demo.ics'
 
 export function withSyncBlocks(listing: HostListing, sources?: Record<string, UnitSync>): HostListing {
   if (!sources) return listing
@@ -44,7 +43,7 @@ export function withSyncBlocks(listing: HostListing, sources?: Record<string, Un
 export function exportCalendar(property: Property, unit: string, trips: Trip[], today = dateKey()) {
   const confirmed = trips.filter((trip) => !trip.hold && !trip.cancelled && trip.propertyId === property.id)
   const compact = (day: string) => day.replaceAll('-', '')
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Air Visitor//Demo calendar//EN', 'CALSCALE:GREGORIAN']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Air Visitor//Calendar//EN', 'CALSCALE:GREGORIAN']
   for (let offset = 0; offset < 365; offset++) {
     const day = addDays(today, offset)
     const end = addDays(day, 1)

@@ -187,7 +187,7 @@ function PropertyDetail({ property }: { property: Property }) {
         <DetailSection id="house-rules" title="House rules and cancellation">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><h3 className="text-sm font-bold">House rules</h3><p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-muted">{property.houseRules}</p></div>
-            <div><h3 className="text-sm font-bold">Cancellation policy</h3><p className="mt-2 text-sm leading-relaxed text-muted">{refundRule(property)} No charges apply to demo stays.</p></div>
+            <div><h3 className="text-sm font-bold">Cancellation policy</h3><p className="mt-2 text-sm leading-relaxed text-muted">{refundRule(property)}</p></div>
           </div>
         </DetailSection>
         <Button variant="quiet" onClick={() => { setReportError(''); setReportOpen(true) }}>Report listing</Button>
@@ -204,5 +204,5 @@ export default function PropertyPage() {
   const { id } = useParams()
   const { published } = useTraveler()
   const property = published.find((item) => item.id === id)
-  return property ? <PropertyDetail key={id} property={property} /> : <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-5 py-8"><EmptyState title="Stay not found">This property isn’t part of the Air Visitor demo.</EmptyState><Link className={linkButton} to="/workspace/stays">Browse stays</Link></main>
+  return property ? <PropertyDetail key={id} property={property} /> : <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-5 py-8"><EmptyState title="Stay not found">This property may have been removed or the link may be out of date.</EmptyState><Link className={linkButton} to="/workspace/stays">Browse stays</Link></main>
 }

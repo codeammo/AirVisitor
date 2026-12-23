@@ -54,7 +54,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+  :where(a, button, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
@@ -121,14 +121,90 @@ h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
   font-size: 0.9375rem;
   color: var(--text-body);
 }
-.listing-wizard :is(input, textarea)::placeholder {
-  color: #768196;
+:is(input, textarea)::placeholder {
+  color: #68758b;
+  font-size: 0.8125rem;
+  font-weight: 400;
   opacity: 1;
 }
-.listing-wizard :is(input, textarea, select):focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+.search-field-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.search-field-hint {
+  color: #68758b;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.booking-summary-card {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 2px 8px #25334a0a;
+}
+.booking-summary-photo {
+  width: 100%;
+  height: 100%;
+  min-height: 10.5rem;
+  object-fit: cover;
+}
+.booking-summary-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.125rem 1.25rem;
+}
+.booking-summary-location {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: #6b7588;
+  font-size: 0.8125rem;
+}
+.booking-summary-title {
+  color: #252536;
+  font-size: clamp(1.0625rem, 1.7vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.booking-summary-facts {
+  color: #596477;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.booking-summary-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.booking-summary-links > a:not([class]) {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  color: #596477;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 639px) {
+  .booking-summary-card {
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+  }
+  .booking-summary-photo {
+    min-height: 100%;
+  }
+  .booking-summary-content {
+    gap: 0.5rem;
+    padding: 0.875rem;
+  }
 }
 .listing-wizard .text-accent {
   color: color-mix(in srgb, var(--color-accent) 62%, #252536);
@@ -182,6 +258,14 @@ h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
 .listing-flow-action {
   color: var(--color-on-accent);
 }
+.listing-edit-action:hover {
+  background-color: var(--color-accent) !important;
+  filter: none;
+}
+.listing-edit-action {
+  background-color: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+}
 [data-season='spring'] .listing-flow-action,
 [data-season='summer'] .listing-flow-action,
 [data-season='autumn'] .listing-flow-action {
@@ -190,4 +274,30 @@ h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
 .listing-flow button.font-semibold,
 .listing-flow button.text-sm {
   font-weight: 600;
+}
+
+.login-mode-selector {
+  background: #fff;
+  box-shadow: inset 0 1px 4px #2525361a;
+}
+.login-mode-option {
+  color: var(--text-body);
+}
+.verification-step-option {
+  color: var(--text-body);
+}
+.verification-step-active {
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: inset 0 2px 4px #25253630, inset 0 1px 1px #ffffff45;
+}
+.login-form .peer:checked + .login-mode-option {
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: inset 0 2px 4px #25253630, inset 0 1px 1px #ffffff45;
+}
+/* Keep field surfaces stable while editing. */
+:is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), textarea, select):is(:hover, :focus, :focus-visible, :active) {
+  outline: none !important;
+  box-shadow: none !important;
 }

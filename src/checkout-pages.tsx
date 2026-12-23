@@ -25,37 +25,34 @@ export function CheckoutPage() {
   const [addOn, setAddOn] = useState(false)
   const [error, setError] = useState('')
   const draft = traveler.drafts.find((item) => item.id === id)
-  if (!draft) return <TravelerPage title="Checkout not found" description="This checkout isn’t available in the current demo session." back={backBookings}><Link className={primaryLink} to="/workspace/stays">Browse stays</Link></TravelerPage>
+  if (!draft) return <TravelerPage title="Checkout not found" description="This checkout may have expired or the link may be out of date." back={backBookings}><Link className={primaryLink} to="/workspace/stays">Browse stays</Link></TravelerPage>
   const property = traveler.propertyById(draft.stay?.propertyId)
   const activity = traveler.experienceById(draft.experience?.experienceId)
   const editTo = property && draft.stay ? `/stays/${property.id}?${new URLSearchParams({ in: draft.stay.start, out: draft.stay.end, guests: String(draft.stay.guests) })}` : activity ? `/experiences/${activity.id}` : '/workspace/stays'
-  if (draft.status === 'Confirmed') return <TravelerPage title="Booking confirmed" description="Your demo payment succeeded and your reservation was confirmed automatically." eyebrow="Checkout complete">
+  if (draft.status === 'Confirmed') return <TravelerPage title="Booking confirmed" description="Your reservation is confirmed." eyebrow="Checkout complete">
     <div className={`${panel} max-w-2xl space-y-4`}><span className="grid size-12 place-items-center rounded-full bg-icon"><Icon name="check" /></span><h2 className={sectionTitle}>{[property?.name, activity?.title].filter(Boolean).join(' + ')}</h2>{draft.stay && <StayFacts stay={draft.stay} />}{draft.experience && <p className={detailText}>{dateLabel(draft.experience.day)} · {draft.experience.guests} participants</p>}
       <Note>No real payment was taken.</Note><div className={actions}><Link className={primaryLink} to={draft.bookingId ? `/bookings/${draft.bookingId}` : backBookings.to}>{draft.bookingId ? 'View booking' : 'View my bookings'}</Link><Link className={linkButton} to="/workspace/payments">View payments</Link></div>
     </div>
   </TravelerPage>
-  if (draft.status === 'Unavailable' || traveler.now >= draft.holdUntil) return <TravelerPage title={property ? 'These dates are unavailable' : 'This checkout is unavailable'} description={property ? 'The dates may have just been taken or your hold may have expired. No booking was confirmed and no payment was taken.' : 'This demo checkout expired or was released. No booking was confirmed.'} eyebrow="Checkout">
+  if (draft.status === 'Unavailable' || traveler.now >= draft.holdUntil) return <TravelerPage title={property ? 'These dates are unavailable' : 'This checkout is unavailable'} description={property ? 'The dates may have just been taken or your hold may have expired. No booking was confirmed and no payment was taken.' : 'This checkout expired or was released. No booking was confirmed.'} eyebrow="Checkout">
     <div className={actions}><Link className={primaryLink} to={editTo}>{property ? 'Choose other dates' : 'Start again'}</Link><Link className={linkButton} to="/workspace/stays">Explore stays</Link></div>
   </TravelerPage>
   const failed = draft.status === 'Failed' && !retry
   const amount = draft.stay && property ? staySubtotal(property, draft.stay.selection, draft.stay.start, draft.stay.end) : 0
   const activityAmount = (activity?.usd ?? 0) * (draft.experience?.guests ?? 0)
-  return <TravelerPage title={failed ? 'Payment failed' : 'Confirm and pay'} description={failed ? 'Your booking is not confirmed. No money was taken. You can retry before checkout expires.' : 'Review your trip, choose a currency, and try the demo payment.'} eyebrow={draft.requestId ? 'Approved request · Checkout' : property ? 'Instant Book · Checkout' : 'Experience · Checkout'}>
+  return <TravelerPage title={failed ? 'Payment failed' : 'Confirm and pay'} description={failed ? 'Your booking is not confirmed. No money was taken. You can retry before checkout expires.' : 'Review your trip and confirm your booking.'} eyebrow={draft.requestId ? 'Approved request · Checkout' : property ? 'Instant Book · Checkout' : 'Experience · Checkout'}>
     <div className="grid items-start gap-5 md:grid-cols-[1.15fr_1fr]">
       <section className={`${panel} space-y-4`}>
         <h2 className={sectionTitle}>{failed ? 'Try again' : 'Payment details'}</h2>
-        <Note secure>{property ? 'Your dates are held while you pay' : 'This demo checkout stays open'} until {timestamp(draft.holdUntil)}. Leaving via “Cancel checkout” releases the hold.</Note>
+        <Note secure>{property ? 'Your dates are held while you pay' : 'Your experience is reserved while you complete checkout'} until {timestamp(draft.holdUntil)}. Leaving via “Cancel checkout” releases the hold.</Note>
         {failed ? <Button onClick={() => setRetry(true)}>Retry payment</Button> : <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault()
-          const outcome = formValue(new FormData(event.currentTarget), 'outcome')
           setRetry(false)
-          traveler.pay(draft.id, outcome === 'failure' || outcome === 'taken' ? outcome : 'success', demo.currency)
+          traveler.pay(draft.id, 'success', demo.currency)
         }}>
           <Field id="checkout-currency" label="Currency"><select id="checkout-currency" className={`${selectStyle} w-full`} value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value === 'EUR' ? 'EUR' : 'USD')}><option>USD</option><option>EUR</option></select></Field>
-          <Field id="payment-method" label="Payment method"><select id="payment-method" className={`${selectStyle} w-full`}><option>Demo payment method</option></select></Field>
-          <Note>The payment provider hasn’t been selected. Use the placeholder below; don’t enter real card details.</Note>
-          <Field id="checkout-outcome" label="Simulate a payment outcome"><select id="checkout-outcome" name="outcome" className={`${selectStyle} w-full`}><option value="success">Successful payment</option><option value="failure">Failed payment</option>{property && <option value="taken">Dates just taken</option>}</select></Field>
-          <Button type="submit" className="w-full">Pay {money(priceTotal(amount + activityAmount), demo.currency, 2)} · Demo <Icon name="arrow" className="size-4" /></Button>
+          <Field id="payment-method" label="Payment method"><select id="payment-method" className={`${selectStyle} w-full`}><option>Credit or debit card</option></select></Field>
+          <Button type="submit" className="w-full">Pay {money(priceTotal(amount + activityAmount), demo.currency, 2)} <Icon name="arrow" className="size-4" /></Button>
         </form>}
         <Link className={linkButton} to={editTo} onClick={() => traveler.releaseDraft(draft.id)}>Cancel checkout</Link>
       </section>
@@ -127,7 +124,7 @@ export function RequestDetail() {
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const request = traveler.requests.find((item) => item.id === id)
-  if (!request) return <TravelerPage title="Request not found" description="Only requests in this demo account are available." back={backBookings} />
+  if (!request) return <TravelerPage title="Request not found" description="This request may have expired or the link may be out of date." back={backBookings} />
   const property = traveler.propertyById(request.propertyId)!
   const explanations = { Pending: 'Your request is waiting for the host. The dates aren’t held and no payment has been taken.', Approved: 'Your host approved the request. Pay to confirm, subject to availability.', Declined: 'Your host declined the request. No booking was made or payment taken.', Expired: 'The response or payment window closed. No booking was made or payment taken.', Booked: 'You completed payment and confirmed your stay.' }
   return <TravelerPage title={`Request ${request.status.toLowerCase()}`} description={explanations[request.status]} back={{ to: '/workspace/trips?tab=requests', label: 'Back to requests' }}>
@@ -138,7 +135,6 @@ export function RequestDetail() {
       {traveler.messages.filter((item) => item.requestId === request.id).map((item) => <div key={item.id} className="rounded-xl border border-line p-4 text-sm"><p className="font-bold">Host reply · {timestamp(item.at)}</p><p className="mt-2 wrap-break-word whitespace-pre-wrap">{item.text}</p></div>)}
       {(request.status === 'Pending' || request.status === 'Approved') && <p className={detailText}>{request.status === 'Pending' ? 'Host response due' : 'Pay by'} {timestamp(request.expires)}.</p>}
       {error && <ErrorState>{error}</ErrorState>}
-      {request.status === 'Pending' && <div className="space-y-2 border-t border-line pt-4"><p className="text-sm font-bold">Demo host controls</p><div className={actions}>{(['Approved', 'Declined', 'Expired'] as const).map((status) => <Button key={status} variant="secondary" onClick={() => setError(traveler.resolveRequest(request.id, status))}>{status === 'Approved' ? 'Simulate approval' : status === 'Declined' ? 'Simulate decline' : 'Simulate expiry'}</Button>)}</div></div>}
       {request.status === 'Approved' && <Button onClick={() => { const checkout = traveler.createDraft(undefined, undefined, request.id); if (checkout) navigate(`/checkout/${checkout}`) }}>Proceed to payment <Icon name="arrow" className="size-4" /></Button>}
       {request.status === 'Booked' && request.bookingId && <Link className={primaryLink} to={`/bookings/${request.bookingId}`}>View booking</Link>}
       {(request.status === 'Expired' || request.status === 'Declined') && <Link className={linkButton} to="/workspace/stays">Find another stay</Link>}
