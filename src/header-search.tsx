@@ -47,6 +47,11 @@ export default function HeaderSearch({ search }: { search: string }) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (guests && (!Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > 6)) {
+      setError('Enter a whole number of guests between 1 and 6.')
+      if (!mobile) setActive('who')
+      return
+    }
     if ((start || end) && (!nightsBetween(start, end) || start < today)) {
       setError('Choose a check-in and a later check-out date.')
       if (!mobile) setActive('in')
@@ -69,7 +74,7 @@ export default function HeaderSearch({ search }: { search: string }) {
       <Field id={`${prefix}-query`} label="Search stays by district or name"><Input id={`${prefix}-query`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search the southern coast" /></Field>
       <Field id={`${prefix}-district`} label="Destination district"><select id={`${prefix}-district`} value={district} onChange={(event) => { setDistrict(event.target.value); setQuery('') }} className={`${selectStyle} w-full`}><option value="">Southern Province</option>{districts.map((item) => <option key={item}>{item}</option>)}</select></Field>
     </div>
-    if (segment === 'who') return <Field id={`${prefix}-guests`} label="Guests"><select id={`${prefix}-guests`} className={`${selectStyle} w-full`} value={guests} onChange={(event) => setGuests(event.target.value)}><option value="">Add guests</option>{Array.from({ length: 6 }, (_, index) => <option value={index + 1} key={index}>{index + 1} {index ? 'guests' : 'guest'}</option>)}</select></Field>
+    if (segment === 'who') return <Field id={`${prefix}-guests`} label="Guests"><Input id={`${prefix}-guests`} type="number" min={1} max={6} step={1} placeholder="Add guests" value={guests} onChange={(event) => { setGuests(event.target.value); setError('') }} /></Field>
     const checkIn = segment === 'in'
     const min = checkIn ? today : start && nightsBetween(today, start) ? addDays(start, 1) : addDays(today, 1)
     return <Field id={`${prefix}-${segment}`} label={checkIn ? 'Check-in' : 'Check-out'}><Input id={`${prefix}-${segment}`} type="date" min={min} value={checkIn ? start : end} onChange={(event) => {

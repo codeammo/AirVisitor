@@ -90,7 +90,7 @@ function BookingCard({ property, start, end, guests, selection, setStart, setEnd
   const subtotal = staySubtotal(property, selection, start, end)
   const average = nights > 0 ? subtotal / nights : info.usd
   const total = priceTotal(subtotal)
-  const error = !validDates ? 'Choose a check-in and a later check-out date.' : !selection.length ? 'Select at least one room or the entire property.' : !available ? availabilityMessage(property, selection, start, end, traveler.trips) : guests > info.guests ? `This selection accommodates up to ${info.guests} guests. Add a room or reduce the guest count.` : ''
+  const error = !validDates ? 'Choose a check-in and a later check-out date.' : !Number.isInteger(guests) || guests < 1 ? 'Enter at least one guest.' : !selection.length ? 'Select at least one room or the entire property.' : !available ? availabilityMessage(property, selection, start, end, traveler.trips) : guests > info.guests ? `This selection accommodates up to ${info.guests} guests. Add a room or reduce the guest count.` : ''
 
   function toggle(id: string) {
     if (id === 'whole') setSelection(selection.includes('whole') ? [] : ['whole'])
@@ -108,9 +108,7 @@ function BookingCard({ property, start, end, guests, selection, setStart, setEnd
       <Field id="booking-in" label="Check-in"><Input id="booking-in" type="date" min={today} value={start} onChange={(event) => setStart(event.target.value)} className="!px-2 !text-sm" /></Field>
       <Field id="booking-out" label="Check-out"><Input id="booking-out" type="date" min={start && start >= today ? addDays(start, 1) : addDays(today, 1)} value={end} onChange={(event) => setEnd(event.target.value)} className="!px-2 !text-sm" /></Field>
     </div>
-    <div className="booking-fields mt-3"><Field id="booking-guests" label="Guests"><select id="booking-guests" className={`${selectStyle} w-full`} value={guests} onChange={(event) => setGuests(Number(event.target.value))}>
-      {Array.from({ length: Math.max(property.whole?.guests ?? 0, property.rooms.reduce((sum, room) => sum + room.guests, 0), 1) }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i ? 'guests' : 'guest'}</option>)}
-    </select></Field></div>
+    <div className="booking-fields mt-3"><Field id="booking-guests" label="Guests"><Input id="booking-guests" type="number" min={1} max={Math.max(property.whole?.guests ?? 0, property.rooms.reduce((sum, room) => sum + room.guests, 0), 1)} step={1} value={guests || ''} onChange={(event) => setGuests(Number(event.target.value))} onBlur={() => { if (!guests) setGuests(1) }} /></Field></div>
     <fieldset className="mt-5 space-y-2">
       <legend className="mb-2 text-[13px] font-bold">Choose what to book</legend>
       {options.map((option) => {
