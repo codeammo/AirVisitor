@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 
 export type Mode = 'Traveler' | 'Host' | 'Co-host'
 export type Outcome = 'Verified' | 'Under manual review' | 'Rejected'
@@ -6,7 +6,7 @@ export type VerificationStatus = 'Not started' | 'Checking' | Outcome
 type Currency = 'USD' | 'EUR'
 export type AccountStatus = 'Active' | 'Suspended' | 'Deactivated'
 type ReviewCase = { kind: string; flag: string; match: string; at: number; reason?: string }
-type Account = { name: string; email: string; phone: string; password: string; verification: VerificationStatus; currency?: Currency; deletionRequested?: boolean; status?: AccountStatus; reviewCase?: ReviewCase }
+type Account = { name: string; email: string; phone: string; password: string; verification: VerificationStatus; currency?: Currency; deletionRequested?: boolean; deletionRequestedAt?: number; deletionReviewedAt?: number; status?: AccountStatus; reviewCase?: ReviewCase }
 type Activity = { id: string; who: string; action: string; subject: string; at: number; admin: boolean }
 export const sampleEmail = 'demo@airvisitor.example'
 export const samplePassword = 'SouthernDemo1'
@@ -27,6 +27,7 @@ function useDemoState() {
   const [mode, setMode] = useState<Mode>('Traveler')
   const [search, setSearch] = useState('')
   const [resetEmail, setResetEmail] = useState('')
+  const [resetExpiresAt, setResetExpiresAt] = useState(0)
   const [toast, setToast] = useState('')
   const [activity, setActivity] = useState<Activity[]>(() => [
     { id: 'seed-v', who: 'isha@airvisitor.example', action: 'Verification submitted', subject: 'Passport · Manual review', at: Date.now() - 7200000, admin: false },
@@ -58,7 +59,7 @@ function useDemoState() {
   }
   function reviewDeletion(email: string) {
     if (!admin || !accounts.some((item) => item.email === email && item.deletionRequested)) return
-    setAccounts((items) => items.map((item) => item.email === email ? { ...item, deletionRequested: false } : item))
+    setAccounts((items) => items.map((item) => item.email === email ? { ...item, deletionRequested: false, deletionReviewedAt: Date.now() } : item))
     record('Deletion request reviewed', email, true)
     setToast('Request marked reviewed. No data was deleted.')
   }
@@ -72,7 +73,8 @@ function useDemoState() {
 
   function signIn(email: string, password: string, startingMode: Mode) {
     const match = accounts.find((entry) => entry.email === neatEmail(email) && entry.password === password)
-    if (!match || match.status && match.status !== 'Active') return false
+    if (!match) return false
+    if (match.status && match.status !== 'Active') return match
     setMode(startingMode)
     setActiveEmail(match.email)
     return match
@@ -95,13 +97,21 @@ function useDemoState() {
     setToast('You’ve been signed out.')
   }
 
+  const expireSession = useCallback(() => {
+    setActiveEmail('')
+    setSearch('')
+    setMode('Traveler')
+    setResetEmail('')
+  }, [])
+
   function requestReset(email: string) {
     const normalized = neatEmail(email)
     setResetEmail(accounts.some((entry) => entry.email === normalized) ? normalized : '')
+    setResetExpiresAt(Date.now() + 30 * 60 * 1000)
   }
 
   function completeReset(password: string) {
-    if (!resetEmail) return false
+    if (!resetEmail || Date.now() >= resetExpiresAt) return false
     setAccounts((items) => items.map((entry) => entry.email === resetEmail ? { ...entry, password } : entry))
     setResetEmail('')
     setToast('Password updated. You can sign in now.')
@@ -134,10 +144,10 @@ function useDemoState() {
     updateAccount({ password })
     return true
   }
-  return { account, admin, enterAdmin, exitAdmin, manageAccount, reviewDeletion, decideVerification, record,
+  return { account, admin, enterAdmin, exitAdmin, manageAccount, reviewDeletion, decideVerification, record, expireSession,
     directory: admin ? accounts.map(({ password: _password, ...entry }) => entry) : [], activity: admin ? activity : [],
-    mode, setMode, currency: account?.currency ?? 'USD' as Currency, setCurrency: (currency: Currency) => updateAccount({ currency }), search, setSearch, resetEmail, toast, setToast, signIn, register, signOut, requestReset, completeReset, review, resubmit, updateProfile, changePassword,
-    requestDeletion: () => { updateAccount({ deletionRequested: true }); record('Deletion requested', activeEmail) } }
+    mode, setMode, currency: account?.currency ?? 'USD' as Currency, setCurrency: (currency: Currency) => updateAccount({ currency }), search, setSearch, resetEmail, resetExpiresAt, toast, setToast, signIn, register, signOut, requestReset, completeReset, review, resubmit, updateProfile, changePassword,
+    requestDeletion: () => { updateAccount({ deletionRequested: true, deletionRequestedAt: Date.now(), deletionReviewedAt: undefined }); record('Deletion requested', activeEmail) } }
 }
 
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null)

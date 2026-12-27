@@ -52,20 +52,29 @@ export function toProperty(listing: HostListing): Property | null {
 }
 
 export function listingIssues(input: ListingInput) {
-  const issues: { step: number; text: string }[] = []
-  const add = (step: number, text: string) => issues.push({ step, text })
+  const issues: { step: number; section: number; text: string }[] = []
+  const add = (step: number, section: number, text: string) => issues.push({ step, section, text })
   const rate = (value: number) => Number.isFinite(value) && value > 0 && value <= 100000
   const capacity = (value: number) => Number.isInteger(value) && value >= 1 && value <= 30
-  if (!input.name.trim()) add(0, 'Enter a listing name.')
-  if (!allowedDistrict(input.district)) add(0, 'Only Galle, Matara, and Hambantota are supported. Listings outside the Southern Province cannot be published.')
-  else if (!input.town.trim() || !input.x || !input.y) add(0, 'Enter the town and choose an approximate map pin within the selected district.')
-  if (!input.photos.length) add(1, 'Add at least one photo.')
-  if (!input.description.trim()) add(1, 'Write a short description.')
-  if (!input.houseRules?.trim()) add(2, 'Enter your house rules.')
-  if (!input.whole && !input.rooms.length) add(3, 'Offer the full property or at least one room.')
-  if (input.whole && (!capacity(input.whole.guests) || !rate(input.whole.usd))) add(3, 'Enter a valid capacity and nightly rate for the full property.')
-  if (input.rooms.some((room) => !room.name.trim() || !capacity(room.guests) || !rate(room.usd))) add(3, 'Each room needs a name, a valid guest limit, and a nightly rate.')
+  if (!input.propertyType || !propertyTypes.includes(input.propertyType)) add(0, 0, 'Choose a property type.')
+  if (!input.name.trim()) add(0, 1, 'Enter a listing name.')
+  if (!input.description.trim()) add(0, 1, 'Write a short description.')
+  if (!allowedDistrict(input.district)) add(0, 2, 'Select Galle, Matara, or Hambantota.')
+  else if (!input.town.trim() || !Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x <= 0 || input.x > 1000 || input.y <= 0 || input.y > 520) add(0, 2, 'Enter the town and mark the property on the map.')
+  else if (nearestDistrict(input.x, input.y) !== input.district) add(0, 2, 'Move the map pin to the selected district.')
+  if (!input.photos.length) add(1, 0, 'Add at least one property photo.')
+  if (input.photos.length > 6 || input.photos.some((photo) => !photo.src)) add(1, 0, 'Keep up to six valid property photos.')
+  if (!input.houseRules?.trim()) add(2, 1, 'Enter your house rules.')
+  if (!input.whole && !input.rooms.length) add(3, 0, 'Offer the full property or at least one room.')
+  if (input.whole && (!capacity(input.whole.guests) || !rate(input.whole.usd))) add(3, 0, 'Enter a guest limit from 1 to 30 and a nightly rate above zero for the full property.')
+  if (input.rooms.some((room) => !room.name.trim() || !capacity(room.guests) || !rate(room.usd))) add(3, 1, 'Each room needs a name, a guest limit from 1 to 30, and a valid nightly rate.')
+  if (input.availableFrom && (!/^\d{4}-\d{2}-\d{2}$/.test(input.availableFrom) || !Number.isFinite(Date.parse(`${input.availableFrom}T00:00:00Z`)))) add(4, 0, 'Enter a valid first available date.')
+  if ((input.refundDays !== undefined && ![1, 2, 3, 5, 7, 14, 30].includes(input.refundDays)) || (input.lateRefund !== undefined && ![0, 25, 50].includes(input.lateRefund))) add(4, 1, 'Choose a valid refund policy.')
   return issues
+}
+
+export function nearestDistrict(x: number, y: number) {
+  return [...mapAnchors].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.district
 }
 
 export const unitRows = (input: ListingInput) => [
@@ -85,6 +94,22 @@ export function calendarStatus(listing: HostListing, unit: string, day: string, 
   if (active.some((trip) => unit === 'whole' || trip.selection.includes('whole'))) return 'Auto-blocked'
   if (Object.entries(listing.calendar).some(([id, days]) => id !== unit && (unit === 'whole' || id === 'whole') && (days[day]?.manual || days[day]?.external))) return 'Auto-blocked'
   return 'Available'
+}
+
+export function calendarExplanation(listing: HostListing, unit: string, day: string, trips: Trip[]) {
+  const status = calendarStatus(listing, unit, day, trips)
+  const active = trips.filter((trip) => !trip.cancelled && trip.propertyId === listing.id && day >= trip.start && day < trip.end)
+  if (status === 'Auto-blocked') {
+    if (active.some((trip) => trip.selection.includes('whole'))) return 'An entire-property booking or checkout hold blocks this room.'
+    if (unit === 'whole' && active.length) return 'A room booking or checkout hold blocks the entire property.'
+    if (listing.input.availableFrom && day < listing.input.availableFrom) return 'This property is not available until its opening date.'
+    return unit === 'whole' ? 'A linked room is blocked or synced for this night.' : 'The entire property is blocked or synced for this night.'
+  }
+  if (status === 'Booked') return 'A confirmed reservation occupies this booking option.'
+  if (status === 'Checkout hold') return 'A traveler is completing checkout for this booking option.'
+  if (status === 'Externally synced') return 'This night was blocked by an external calendar.'
+  if (status === 'Manually blocked') return 'This night was blocked in your Air Visitor calendar.'
+  return 'This night is available for booking.'
 }
 
 export function updateCalendar(rules: CalendarRules, unit: string, start: string, end: string, action: CalendarAction, usd: number): CalendarRules {

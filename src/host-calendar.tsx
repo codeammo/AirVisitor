@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
 import { CalendarSyncSettings, NoPermission } from './host-management'
-import { calendarStatus, newListingPath, unitRows, type CalendarAction, type CellStatus, type HostListing } from './host-data'
+import { calendarExplanation, calendarStatus, newListingPath, unitRows, type CalendarAction, type CellStatus, type HostListing } from './host-data'
 import { addDays, dateKey, dateLabel, money } from './traveler-data'
 import { linkButton } from './traveler-discover'
 import { actions, detailText, formValue, panel, primaryLink, sectionTitle, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
-import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, selectStyle } from './ui'
+import { Button, EmptyState, Field, Icon, Input, Modal, Note, selectStyle } from './ui'
 
 const statusColors: Record<CellStatus, string> = {
   Available: 'border-line bg-white text-ink',
@@ -45,6 +45,7 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
   const [start, setStart] = useState(dateKey)
   const [dayIndex, setDayIndex] = useState(0)
   const [editor, setEditor] = useState<{ unit: string; day: string } | null>(null)
+  const [editUnit, setEditUnit] = useState('')
   const [operation, setOperation] = useState<CalendarAction>('block')
   const [from, setFrom] = useState(dateKey)
   const [error, setError] = useState('')
@@ -52,6 +53,7 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index))
   function open(unit: string, day: string) {
     setFrom(day)
+    setEditUnit(unit)
     setOperation(listing.calendar[unit]?.[day]?.manual ? 'unblock' : 'block')
     setError('')
     setEditor({ unit, day })
@@ -59,7 +61,7 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
   function cell(unit: (typeof units)[number], day: string, full = false) {
     const status = calendarStatus(listing, unit.id, day, traveler.trips)
     const amount = listing.calendar[unit.id]?.[day]?.usd ?? unit.usd
-    return <button type="button" title={`${dateLabel(day)} · ${status}`} aria-label={`${unit.name}, ${dateLabel(day)}, ${status}, ${money(amount, currency)}`} onClick={() => open(unit.id, day)}
+    return <button type="button" title={`${dateLabel(day)} · ${status} · ${calendarExplanation(listing, unit.id, day, traveler.trips)}`} aria-label={`${unit.name}, ${dateLabel(day)}, ${status}, ${money(amount, currency)}`} onClick={() => open(unit.id, day)}
       className={`flex min-h-[68px] w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-center transition-colors hover:bg-icon focus-visible:!outline-offset-[-2px] ${status === 'Available' ? 'text-ink' : statusColors[status]}`}>
       <span className="text-sm font-semibold tabular-nums">{money(amount, currency)}</span>
       <span className="flex items-center justify-center gap-1.5 text-[11px] leading-tight font-medium sm:text-xs">
@@ -100,7 +102,7 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
       </> : <EmptyState title="No booking options yet">Add a full-property option or room in the listing editor.</EmptyState>}
       <ul className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-muted sm:text-sm" aria-label="Calendar legend">{(Object.keys(statusDots) as CellStatus[]).map((label) => <li className="flex items-center gap-2" key={label}><span aria-hidden="true" className={`size-2 rounded-full ${statusDots[label]}`} />{label}</li>)}</ul>
     </section>
-    <Note>Booking the full property blocks all linked rooms. Booking or blocking a room blocks the full property but leaves other rooms unaffected.</Note>
+    <Note>Booking the full property blocks all linked rooms. Booking or blocking a room blocks the full property but leaves other rooms unaffected. Select a date to see its status and available actions.</Note>
     {editor && <Modal title="Edit calendar dates" onClose={() => setEditor(null)}>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault()
@@ -109,11 +111,12 @@ function CalendarGrid({ listing }: { listing: HostListing }) {
         if (result) setError(result)
         else setEditor(null)
       }}>
-        <Field id="calendar-unit" label="Booking option"><select id="calendar-unit" name="unit" defaultValue={editor.unit} className={`${selectStyle} w-full`}>{units.map((unit) => <option value={unit.id} key={unit.id}>{unit.name}</option>)}</select></Field>
+        <Field id="calendar-unit" label="Booking option"><select id="calendar-unit" name="unit" value={editUnit} onChange={(event) => { setEditUnit(event.target.value); setError('') }} className={`${selectStyle} w-full`}>{units.map((unit) => <option value={unit.id} key={unit.id}>{unit.name}</option>)}</select></Field>
         <div className="grid gap-3 sm:grid-cols-2"><Field id="calendar-from" label="First night"><Input className="!px-2 !text-sm" type="date" id="calendar-from" name="from" min={dateKey()} value={from} onChange={(event) => setFrom(event.target.value)} required /></Field><Field id="calendar-until" label="Until (excluded)"><Input className="!px-2 !text-sm" key={from} type="date" id="calendar-until" name="until" min={from ? addDays(from, 1) : undefined} defaultValue={from ? addDays(from, 1) : undefined} required /></Field></div>
+        {from && <div className="space-y-1 rounded-xl bg-icon/60 p-3"><span className="text-xs font-semibold text-ink">{calendarStatus(listing, editUnit, from, traveler.trips)}</span><p className="text-xs leading-relaxed text-muted">{calendarExplanation(listing, editUnit, from, traveler.trips)}</p></div>}
         <Field id="calendar-action" label="Change"><select id="calendar-action" className={`${selectStyle} w-full`} value={operation} onChange={(event) => { setOperation(event.target.value as CalendarAction); setError('') }}>{options.filter((item) => !item.host || traveler.can(listing.id, 'Full Control')).map((item) => <option key={item.action} value={item.action}>{item.label}</option>)}</select></Field>
         {operation === 'price' && <Field id="calendar-price" label="Nightly price (USD)"><Input id="calendar-price" name="price" type="number" min=".01" max="100000" step=".01" required /></Field>}
-        {error && <ErrorState>{error}</ErrorState>}
+        {error && <p role="alert" className="text-sm leading-relaxed text-red-700">{error}</p>}
         <div className={actions}><Button type="submit">Save calendar changes</Button><Button variant="secondary" onClick={() => setEditor(null)}>Cancel</Button></div>
       </form>
     </Modal>}

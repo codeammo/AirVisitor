@@ -5,7 +5,7 @@ import { useDemo } from './demo-account'
 import SouthernMap, { fullMap, inView } from './southern-map'
 import { districts, listingTypes, money, offers, propertyRating, type Photo, type Property } from './traveler-data'
 import { useTraveler } from './traveler-state'
-import { Button, EmptyState, Icon, selectStyle } from './ui'
+import { Button, EmptyState, Field, Icon, Input, selectStyle } from './ui'
 
 export const travelerWidth = 'mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-9 lg:px-12'
 export const linkButton = `${textLink} justify-center gap-2 rounded-xl border border-line bg-white px-4 no-underline hover:bg-icon hover:no-underline`

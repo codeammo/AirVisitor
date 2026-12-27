@@ -78,7 +78,9 @@ export function TravelerProfile({ email, trips, savedCount, initialName, initial
           </section>
           <section aria-labelledby="settings-title" className="rounded-[20px] border border-line bg-white p-5 shadow-[0_3px_12px_#202c4a09]">
             <h2 id="settings-title" className="mb-3 flex items-center gap-2 font-bold"><span className="text-winter"><Icon name="info" size={18} /></span>Account settings</h2>
-            {["Personal information", "Booking preferences", "Notifications", "Payment methods", "Privacy & security"].map((item) => <button key={item} type="button" onClick={() => { if (item === "Personal information") { setDraftName(name); setDraftPhone(phone); setEditOpen(true) } }} className="flex min-h-9 w-full items-center justify-between gap-2 border-t border-line text-left text-xs font-medium text-ink transition hover:text-winter"><span>{item}</span><Icon name="chevron" size={15} /></button>)}
+            <button type="button" onClick={() => { setDraftName(name); setDraftPhone(phone); setEditOpen(true) }} className="flex min-h-10 w-full items-center justify-between gap-2 border-t border-line text-left text-xs font-medium text-ink hover:text-accent"><span>Personal information</span><Icon name="chevron" size={15} /></button>
+            {["Booking preferences", "Notifications", "Payment methods"].map((item) => <button key={item} type="button" className="flex min-h-9 w-full items-center justify-between gap-2 border-t border-line text-left text-xs font-medium text-ink transition hover:text-winter"><span>{item}</span><Icon name="chevron" size={15} /></button>)}
+            <Link to="/account-settings" className="flex min-h-10 items-center justify-between gap-2 border-t border-line text-xs font-medium text-ink hover:text-accent"><span>Account settings & privacy</span><Icon name="chevron" size={15} /></Link>
           </section>
         </div>
       </div>

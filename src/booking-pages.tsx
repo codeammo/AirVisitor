@@ -70,7 +70,9 @@ export function BookingDetail() {
   const past = trip.end <= dateKey()
   const status = trip.cancelled ? 'Cancelled' : past ? 'Completed' : 'Confirmed'
   const refund = traveler.refundFor(trip)
-  const currency = demo.currency
+  const currency = trip.currency ?? demo.currency
+  const payment = traveler.transactions.find((item) => item.status === 'Succeeded' && (item.bookingId === trip.id || item.id === trip.id))
+  const refundPayment = traveler.transactions.find((item) => item.status === 'Refunded' && item.bookingId === trip.id)
   const review = traveler.reviews.find((item) => item.tripId === trip.id)
   const activities = traveler.activities.filter((item) => item.tripId === trip.id)
   return <TravelerPage title={property.name} description={`${property.town}, ${property.district} · Booking reference ${trip.id.slice(0, 8).toUpperCase()}`} eyebrow="Booking details" back={{ to: `${bookingHome}${trip.cancelled ? '?tab=cancelled' : past ? '?tab=past' : ''}`, label: 'Back to bookings' }}>
@@ -84,7 +86,7 @@ export function BookingDetail() {
       <div className="space-y-4">
         <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Payment and cancellation</h2><p className={detailText}>{refundRule(trip.policy ?? property)}</p>
           <dl className="space-y-2 text-sm"><div className="flex justify-between gap-3"><dt>Stay total ({currency})</dt><dd className="font-bold">{money(trip.total, currency, 2)}</dd></div>{trip.cancelled && <div className="flex justify-between gap-3"><dt>Refund</dt><dd className="font-bold">{money(trip.refund ?? 0, currency, 2)}</dd></div>}</dl>
-          <div className={actions}>{!trip.cancelled && trip.start >= dateKey() && <Button variant="secondary" onClick={() => setModal('cancel')}>Cancel booking</Button>}<Button variant="secondary" onClick={() => { setError(''); setModal('report') }}>{traveler.complaints[trip.id] ? 'View or update report' : 'Report a problem'}</Button></div>
+          <div className={actions}>{payment && <Link className={linkButton} to={`/payments/${payment.id}`}>Payment receipt</Link>}{refundPayment && <Link className={linkButton} to={`/payments/${refundPayment.id}`}>Refund details</Link>}{!trip.cancelled && trip.start >= dateKey() && <Button variant="secondary" onClick={() => setModal('cancel')}>Cancel booking</Button>}<Button variant="secondary" onClick={() => { setError(''); setModal('report') }}>{traveler.complaints[trip.id] ? 'View or update report' : 'Report a problem'}</Button></div>
         </section>
         <section className={`${panel} space-y-3`}>
           <h2 className={sectionTitle}>{past && !trip.cancelled ? 'Your review' : 'Local experiences'}</h2>
@@ -95,7 +97,9 @@ export function BookingDetail() {
         </section>
       </div>
     </div>
-    {modal === 'cancel' && <Modal title="Cancel this booking?" onClose={() => setModal(null)}><div className="space-y-4"><p className={detailText}>{refundRule(trip.policy ?? property)}</p><Note><strong className="text-ink">Estimated refund: {money(refund, currency, 2)}.</strong> Cancelling releases the stay dates. Any separate experience reservation remains confirmed.</Note>
+    {modal === 'cancel' && <Modal title="Cancel this booking?" onClose={() => setModal(null)}><div className="space-y-4"><p className={detailText}>{refundRule(trip.policy ?? property)}</p>
+      <dl className="space-y-2 rounded-xl border border-line p-3 text-sm"><div className="flex justify-between gap-3"><dt>Amount paid</dt><dd>{money(trip.total, currency, 2)} {currency}</dd></div><div className="flex justify-between gap-3"><dt>Non-refundable amount</dt><dd>{money(Math.max(0, trip.total - refund), currency, 2)}</dd></div><div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold"><dt>Estimated refund</dt><dd>{money(refund, currency, 2)}</dd></div></dl>
+      <Note>Cancelling releases the stay dates. Any separate experience reservation remains confirmed.</Note>
       <div className={actions}><Button variant="secondary" onClick={() => setModal(null)}>Keep booking</Button><Button onClick={() => { traveler.cancelTrip(trip.id); setModal(null) }}>Confirm cancellation</Button></div>
     </div></Modal>}
     {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, text); demo.setToast('Your report has been submitted.'); setModal(null) }}>

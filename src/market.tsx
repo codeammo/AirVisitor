@@ -4,8 +4,10 @@ import { textLink } from './auth-pages'
 import { useDemo, type Mode } from './demo-account'
 import { BookingsPage } from './booking-pages'
 import HeaderSearch from './header-search'
+import ErrorPage from './error-page'
 import { HostCalendar } from './host-calendar'
-import { CoHosts, HostExperiences, Invitations, NoPermission, Payouts } from './host-management'
+import { CoHosts, HostExperiences, Invitations, NoPermission } from './host-management'
+import { Payouts } from './host-payouts'
 import { managementTools } from './host-operations'
 import { HostDashboard, HostInbox, HostListings, HostReservations } from './host-workspace'
 import { Discover, TravelIcon } from './traveler-discover'
@@ -66,7 +68,7 @@ export function Header({ brand }: { brand: ReactNode }) {
   }, [homePage])
 
   if (!demo.account) return <header className="mx-auto flex min-h-[74px] w-full max-w-[1600px] items-center justify-between gap-4 px-5 sm:px-9 lg:min-h-[88px] lg:px-12">
-    {brand}<span className="flex items-center gap-2 text-right text-sm font-bold text-muted"><Icon name="pin" className="hidden size-4 shrink-0 sm:block" />Southern Province, Sri Lanka</span>
+    {brand}<span className="hidden items-center gap-2 text-right text-sm font-bold text-muted sm:flex"><Icon name="pin" className="size-4 shrink-0" />Southern Province, Sri Lanka</span>
   </header>
 
   return <header className={`sticky top-0 z-30 border-b bg-white transition-colors ${homePage && !scrolled ? 'border-transparent' : 'border-line'}`}>
@@ -147,7 +149,10 @@ export function Workspace() {
   if (tool && (property && !traveler.can(property, tool.permission) ||
     demo.mode === 'Co-host' && !traveler.managed.some((listing) => traveler.can(listing.id, tool.permission)))) return <NoPermission />
   const active = navigation[demo.mode].find((item) => item.id === section)
-  if (!active) return demo.mode === 'Co-host' && section ? <NoPermission /> : <Navigate replace to={`/workspace/${navigation[demo.mode][0].id}`} />
+  if (!active) {
+    if (section && !Object.values(navigation).some((items) => items.some((item) => item.id === section))) return <ErrorPage status={404} />
+    return demo.mode === 'Co-host' && section ? <NoPermission /> : <Navigate replace to={`/workspace/${navigation[demo.mode][0].id}`} />
+  }
 
   if (active.id === 'stays') return <Discover key="discover" />
   if (active.id === 'wishlist') return <Discover key="wishlist" saved />

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { textLink } from './auth-pages'
 import { useDemo } from './demo-account'
 import SouthernMap, { fullMap } from './southern-map'
-import { addDays, bookingConfig, dateKey, dateLabel, isAvailable, money, nightsBetween, offers, priceTotal, propertyRating, refundRule, selectionInfo, serviceFeeLabel, staySubtotal, type Property, type Trip } from './traveler-data'
+import { addDays, bookingConfig, dateKey, dateLabel, isAvailable, linkedSelection, money, nightsBetween, offers, priceTotal, propertyRating, refundRule, selectionInfo, serviceFeeLabel, staySubtotal, type Property, type Trip } from './traveler-data'
 import { linkButton, SaveStay, StayPhoto, TravelIcon } from './traveler-discover'
 import { actions, formValue, TextArea } from './traveler-shell'
 import { useTraveler } from './traveler-state'
@@ -31,7 +31,14 @@ function Gallery({ property }: { property: Property }) {
   </>
 }
 
-function Calendar({ start, end, choose, property, selection, trips }: { start: string; end: string; choose: (date: string) => void; property: Property; selection: string[]; trips: Trip[] }) {
+function availabilityMessage(property: Property, selection: string[], start: string, end: string, trips: Trip[]) {
+  const overlap = trips.filter((trip) => !trip.cancelled && trip.propertyId === property.id && start < trip.end && end > trip.start && linkedSelection(selection, trip.selection))
+  if (selection.includes('whole') && overlap.some((trip) => !trip.selection.includes('whole'))) return 'A room is booked or held during these dates, so the entire property is unavailable.'
+  if (!selection.includes('whole') && overlap.some((trip) => trip.selection.includes('whole'))) return 'The entire property is booked or held during these dates, including this room.'
+  return 'This selection is unavailable for these dates. Choose another room or date range.'
+}
+
+function Calendar({ start, end, choose, reset, property, selection, trips }: { start: string; end: string; choose: (date: string) => void; reset: () => void; property: Property; selection: string[]; trips: Trip[] }) {
   const initial = start || dateKey()
   const [month, setMonth] = useState(() => new Date(Number(initial.slice(0, 4)), Number(initial.slice(5, 7)) - 1, 1))
   const today = dateKey()
@@ -51,13 +58,17 @@ function Calendar({ start, end, choose, property, selection, trips }: { start: s
         const day = index + 1
         const date = dateKey(new Date(month.getFullYear(), month.getMonth(), day))
         const blocked = selection.length > 0 && !isAvailable(property, selection, date, addDays(date, 1), trips)
+        const checkout = Boolean(start && !end && date > start)
+        const rangeBlocked = checkout && !isAvailable(property, selection, start, date, trips)
+        const disabled = date < today || (checkout ? rangeBlocked : blocked) || !selection.length
         const chosen = date === start || date === end
         const inRange = Boolean(start && end && start < date && date < end)
-        return <button type="button" key={date} disabled={date < today} aria-pressed={chosen} aria-label={`${dateLabel(date)}${blocked ? ', unavailable overnight for selection' : ''}${date === start ? ', check-in' : date === end ? ', check-out' : ''}`} onClick={() => choose(date)}
-          className={`min-h-11 cursor-pointer rounded-lg text-sm font-bold focus-visible:z-[1] disabled:cursor-not-allowed disabled:text-muted ${chosen ? 'bg-accent text-on-accent' : blocked ? 'text-muted line-through hover:bg-icon' : inRange ? 'bg-icon text-ink' : 'hover:bg-icon'}`}>{day}</button>
+        return <button type="button" key={date} disabled={disabled} aria-pressed={chosen} aria-label={`${dateLabel(date)}${disabled ? ', unavailable' : ''}${date === start ? ', check-in' : date === end ? ', check-out' : ''}`} onClick={() => choose(date)}
+          className={`min-h-11 cursor-pointer rounded-lg text-sm font-bold focus-visible:z-[1] disabled:cursor-not-allowed disabled:text-muted ${chosen ? 'bg-accent text-on-accent' : disabled && date >= today ? 'text-muted line-through' : inRange ? 'bg-icon text-ink' : 'hover:bg-icon'}`}>{day}</button>
       })}
     </div>
-    <p className="mt-2 border-t border-line pt-3 text-sm text-muted">Crossed-out dates are unavailable overnight for your current selection.</p>
+    <p className="mt-2 border-t border-line pt-3 text-xs leading-relaxed text-muted">{!selection.length ? 'Choose a room or the entire property to see availability.' : !end && start ? 'Select your check-out date. A blocked night can still be a valid check-out day.' : 'Select a check-in, then a check-out. Crossed-out dates are unavailable overnight.'}</p>
+    {(start || end) && <button type="button" onClick={reset} className="mt-2 min-h-9 text-xs font-semibold text-accent underline underline-offset-4">Clear dates</button>}
   </div>
 }
 
@@ -76,7 +87,7 @@ function BookingCard({ property, start, end, guests, selection, setStart, setEnd
   const subtotal = staySubtotal(property, selection, start, end)
   const average = nights > 0 ? subtotal / nights : info.usd
   const total = priceTotal(subtotal)
-  const error = !validDates ? 'Choose a check-in and a later check-out date.' : !selection.length ? 'Select at least one room or the entire property.' : !available ? 'This selection isn’t available for those dates. Try another room or date range.' : guests > info.guests ? `This selection accommodates up to ${info.guests} guests. Add a room or reduce the guest count.` : ''
+  const error = !validDates ? 'Choose a check-in and a later check-out date.' : !selection.length ? 'Select at least one room or the entire property.' : !available ? availabilityMessage(property, selection, start, end, traveler.trips) : guests > info.guests ? `This selection accommodates up to ${info.guests} guests. Add a room or reduce the guest count.` : ''
 
   function toggle(id: string) {
     if (id === 'whole') setSelection(selection.includes('whole') ? [] : ['whole'])
@@ -105,7 +116,7 @@ function BookingCard({ property, start, end, guests, selection, setStart, setEnd
           <input type="checkbox" checked={selected} disabled={blocked && !selected} onChange={() => toggle(option.id)} className="peer sr-only" />
           <span data-selected={selected} data-blocked={blocked && !selected} className={`booking-option flex min-h-14 items-center gap-2.5 rounded-xl border px-2.5 py-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink ${blocked && !selected ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
             <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-[4px] border ${selected ? 'border-accent bg-accent text-on-accent' : 'border-muted bg-white'}`}>{selected && <Icon name="check" className="size-3.5" />}</span>
-            <span className="min-w-0 flex-1"><strong className="block text-sm leading-snug text-ink">{option.name}</strong><span className="mt-0.5 block text-xs leading-snug text-muted">{blocked ? 'Unavailable for these dates' : `${option.type} · ${option.guests} guests`}</span></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm leading-snug text-ink">{option.name}</strong><span className="mt-0.5 block text-xs leading-snug text-muted">{blocked ? availabilityMessage(property, [option.id], start, end, traveler.trips) : `${option.type} · ${option.guests} guests`}</span></span>
             <span className="shrink-0 text-[13px] font-bold text-ink">{money(nights ? staySubtotal(property, [option.id], start, end) / nights : option.usd, currency)}</span>
           </span>
         </label>
@@ -147,7 +158,11 @@ function PropertyDetail({ property }: { property: Property }) {
   const [start, setStart] = useState(hasDates ? queryStart : today)
   const [end, setEnd] = useState(hasDates ? queryEnd : addDays(today, 2))
   const [guests, setGuests] = useState(Math.min(6, Math.max(1, Number(params.get('guests')) || 1)))
-  const [selection, setSelection] = useState(() => offers(property, params.get('type') ?? '', guests, start, end, trips)[0]?.selection ?? [])
+  const [selection, setSelection] = useState(() => {
+    const requested = [...new Set((params.get('rooms') ?? '').split(',').filter(Boolean))]
+    if (requested.length && (requested.length === 1 && requested[0] === 'whole' ? Boolean(property.whole) : requested.every((id) => property.rooms.some((room) => room.id === id)))) return requested
+    return offers(property, params.get('type') ?? '', guests, start, end, trips)[0]?.selection ?? (property.rooms[0] ? [property.rooms[0].id] : property.whole ? ['whole'] : [])
+  })
   const [camera, setCamera] = useState(fullMap)
 
   function choose(date: string) {
@@ -174,7 +189,7 @@ function PropertyDetail({ property }: { property: Property }) {
         <DetailSection id="amenities" title="What this place offers"><ul className="grid gap-3 sm:grid-cols-2">{property.amenities.map((item) => <li key={item} className="flex items-center gap-2 text-sm"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-icon"><Icon name="check" className="size-4" /></span>{item}</li>)}</ul></DetailSection>
         <DetailSection id="availability" title="Availability calendar">
           <p className="text-sm leading-relaxed text-muted">Select a check-in and check-out on the calendar or in the booking card. An entire-property booking blocks every room. A room booking blocks the entire property but leaves other free rooms available.</p>
-          <Calendar property={property} trips={trips} selection={selection} start={start} end={end} choose={choose} />
+          <Calendar property={property} trips={trips} selection={selection} start={start} end={end} choose={choose} reset={() => { setStart(''); setEnd('') }} />
         </DetailSection>
         <DetailSection id="location" title="Where you’ll be">
           <p className="text-sm text-muted">{property.town}, {property.district} district, Southern Province</p>

@@ -45,12 +45,39 @@ export function MessagesPage() {
 
 export function PaymentsPage() {
   const { transactions } = useTraveler()
-  const { currency } = useDemo()
-  return <TravelerPage title="Payments" description="View your payment activity and refunds in your preferred currency.">
+  return <TravelerPage title="Payments" description="View your payments, refunds and receipts.">
     {transactions.length ? <ul className="divide-y divide-line rounded-2xl border border-line bg-white shadow-sm">{transactions.map((item) => <li key={item.id} className="grid gap-2 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
-      <div className="min-w-0"><p className="font-bold">{item.title}</p><time className={detailText} dateTime={new Date(item.at).toISOString()}>{timestamp(item.at)}</time></div>
-      <div className="flex flex-wrap items-center gap-3 sm:justify-end"><StatusBadge status={item.status} /><span className="text-sm font-bold">{money(item.total, currency, 2)} {currency}</span></div>
+      <div className="min-w-0"><Link to={`/payments/${item.id}`} className="font-bold hover:underline">{item.title}</Link><time className={detailText} dateTime={new Date(item.at).toISOString()}>{timestamp(item.at)}</time></div>
+      <div className="flex flex-wrap items-center gap-3 sm:justify-end"><StatusBadge status={item.status} /><span className="text-sm font-bold">{money(item.total, item.currency, 2)} {item.currency}</span><Link className={linkButton} to={`/payments/${item.id}`}>Details <Icon name="arrow" className="size-4" /></Link></div>
     </li>)}</ul> : <EmptyState title="No payments yet">Payment attempts and refunds will appear here.</EmptyState>}
+  </TravelerPage>
+}
+
+export function PaymentDetail() {
+  const { id } = useParams()
+  const traveler = useTraveler()
+  const payment = traveler.transactions.find((item) => item.id === id)
+  if (!payment) return <TravelerPage title="Payment not found" description="This payment is unavailable or the link may have changed." back={{ to: '/workspace/payments', label: 'Payment history' }} />
+  const amount = (value: number) => `${money(value, payment.currency, 2)} ${payment.currency}`
+  return <TravelerPage title={payment.status === 'Refunded' ? 'Refund details' : 'Payment details'} description={payment.title} eyebrow="Payment history" back={{ to: '/workspace/payments', label: 'Payment history' }}>
+    <section className={`${panel} max-w-2xl space-y-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={sectionTitle}>{payment.status === 'Succeeded' ? 'Receipt' : 'Transaction'}</h2><StatusBadge status={payment.status} /></div>
+      <dl className="space-y-3 text-sm">
+        <div className="flex justify-between gap-4"><dt className="text-muted">Date</dt><dd>{timestamp(payment.at)}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-muted">Reference</dt><dd className="break-all text-right">{payment.id}</dd></div>
+        {payment.subtotal !== undefined && <div className="flex justify-between gap-4"><dt className="text-muted">Subtotal</dt><dd>{amount(payment.subtotal)}</dd></div>}
+        {payment.fee !== undefined && <div className="flex justify-between gap-4"><dt className="text-muted">Service fee</dt><dd>{amount(payment.fee)}</dd></div>}
+        <div className="flex justify-between gap-4 border-t border-line pt-3 font-semibold"><dt>{payment.status === 'Refunded' ? 'Refund amount' : 'Total'}</dt><dd>{amount(payment.total)}</dd></div>
+      </dl>
+      {payment.status === 'Failed' && <p className={detailText}>This payment did not complete. Return to checkout to retry if your reservation is still available.</p>}
+      {payment.status === 'Pending' && <p className={detailText}>Your payment is still processing. Check checkout for its latest status.</p>}
+      {payment.status === 'Refunded' && <p className={detailText}>The refund has been recorded for this booking.</p>}
+      <div className={actions}>
+        {payment.bookingId && <Link className={linkButton} to={`/bookings/${payment.bookingId}`}>View booking</Link>}
+        {payment.checkoutId && (payment.status === 'Pending' || payment.status === 'Failed') && <Link className={linkButton} to={`/checkout/${payment.checkoutId}`}>Return to checkout</Link>}
+        {payment.refundOf && <Link className={linkButton} to={`/payments/${payment.refundOf}`}>Original payment</Link>}
+      </div>
+    </section>
   </TravelerPage>
 }
 
@@ -106,9 +133,14 @@ export function ProfilePage() {
         <Field id="profile-currency" label="Preferred currency"><select id="profile-currency" className={`${selectStyle} w-full`} value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value === 'EUR' ? 'EUR' : 'USD')}><option>USD</option><option>EUR</option></select></Field>
         <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge status={account.verification} /><Link className={linkButton} to="/verify">View verification</Link></div>
       </section>
-      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Account deletion</h2><p className={detailText}>Request permanent deletion of your account and personal information.</p>{account.deletionRequested ? <StatusBadge status="Deletion requested" /> : <Button variant="secondary" onClick={() => setConfirm(true)}>Request account deletion</Button>}</section>
+      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Account deletion</h2><p className={detailText}>Request permanent deletion of your account and personal information.</p>
+        {account.deletionRequested || account.deletionReviewedAt ? <div className="space-y-2"><StatusBadge status={account.deletionRequested ? 'Pending review' : 'Reviewed'} />
+          {account.deletionRequestedAt && <p className={detailText}>Requested {timestamp(account.deletionRequestedAt)}</p>}
+          {account.deletionReviewedAt && <p className={detailText}>Reviewed {timestamp(account.deletionReviewedAt)}. Contact your administrator for the outcome.</p>}
+        </div> : <Button variant="secondary" onClick={() => setConfirm(true)}>Request account deletion</Button>}
+      </section>
     </div>
-    {confirm && <Modal title="Request account deletion?" onClose={() => setConfirm(false)}><div className="space-y-4"><p className={detailText}>Your account and personal information will be permanently deleted.</p><div className={actions}><Button variant="secondary" onClick={() => setConfirm(false)}>Keep account</Button><Button onClick={() => { demo.requestDeletion(); setConfirm(false); demo.setToast('Your deletion request has been submitted.') }}>Confirm request</Button></div></div></Modal>}
+    {confirm && <Modal title="Request account deletion?" onClose={() => setConfirm(false)}><div className="space-y-4"><p className={detailText}>Your request will be reviewed before any account data is deleted.</p><div className={actions}><Button variant="secondary" onClick={() => setConfirm(false)}>Keep account</Button><Button onClick={() => { demo.requestDeletion(); setConfirm(false); demo.setToast('Your deletion request has been submitted.') }}>Confirm request</Button></div></div></Modal>}
   </TravelerPage>
 }
 

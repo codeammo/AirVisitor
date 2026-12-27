@@ -1,5 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useDemo, type Mode } from './demo-account'
 import { Button, ErrorState, Field, Icon, Input, Password } from './ui'
 
@@ -22,6 +22,7 @@ function value(data: FormData, key: string) { return String(data.get(key) ?? '')
 export function Login() {
   const demo = useDemo()
   const navigate = useNavigate()
+  const location = useLocation()
   const [role, setRole] = useState<Mode>('Traveler')
   const [error, setError] = useState('')
   if (demo.account) return <Navigate replace to={demo.account.verification === 'Verified' ? '/workspace' : '/verify'} />
@@ -32,7 +33,13 @@ export function Login() {
       setError('The email or password is incorrect. Please try again.')
       return
     }
-    navigate(account.verification === 'Verified' ? '/workspace' : '/verify', { replace: true })
+    if (account.status && account.status !== 'Active') {
+      navigate('/account-unavailable', { replace: true, state: { status: account.status } })
+      return
+    }
+    const requested = (location.state as { returnTo?: string } | null)?.returnTo
+    const returnTo = requested && /^\/(?!\/|\\)/.test(requested) && !/^\/(login|session-expired|account-unavailable)(?:[/?#]|$)/.test(requested) ? requested : '/workspace'
+    navigate(account.verification === 'Verified' ? returnTo : '/verify', { replace: true })
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +65,7 @@ export function Login() {
         <Password />
         <div className="flex justify-end"><Link className={textLink} to="/forgot-password">Forgot password?</Link></div>
       </div>
-      {error && <ErrorState>{error}</ErrorState>}
+      {error && <p role="alert" className="flex items-start gap-2 text-sm leading-relaxed text-red-700"><Icon name="info" className="mt-0.5 size-4 shrink-0" /><span>{error}</span></p>}
       <Button type="submit" className="relative -mt-2 min-h-13 w-full !text-base">Sign In <Icon name="arrow" className="absolute right-4 size-[19px]" /></Button>
     </form>
     <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">New to Air Visitor? <Link className={`${textLink} underline`} to="/sign-up">Create account</Link></p>
@@ -122,15 +129,21 @@ export function ResetPassword() {
   const demo = useDemo()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [expired, setExpired] = useState(() => Date.now() >= demo.resetExpiresAt)
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setExpired(true), Math.max(0, demo.resetExpiresAt - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [demo.resetExpiresAt])
   return <>
     <BackToLogin />
     <PageHeading eyebrow="Account recovery" title="Reset password">Choose a new password for your account.</PageHeading>
-    {!demo.resetEmail ? <ErrorState>This reset link has expired or is invalid. <Link className={`${textLink} underline`} to="/forgot-password">Request a new link</Link>.</ErrorState> : <form onSubmit={(event) => {
+    {!demo.resetEmail || expired ? <ErrorState>This reset link has expired or is invalid. <Link className={`${textLink} underline`} to="/forgot-password">Request a new link</Link>.</ErrorState> : <form onSubmit={(event) => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
       const password = value(data, 'password')
       if (password !== value(data, 'confirm')) return setError('The passwords don’t match.')
       if (demo.completeReset(password)) navigate('/login', { replace: true })
+      else setExpired(true)
     }} className="space-y-4">
       <Password label="New password" minLength={8} placeholder="At least 8 characters" />
       <Password name="confirm" label="Confirm password" minLength={8} placeholder="Re-enter your password" />
@@ -138,4 +151,23 @@ export function ResetPassword() {
       <Button type="submit" className="min-h-13 w-full">Save new password <Icon name="arrow" className="size-[18px]" /></Button>
     </form>}
   </>
+}
+
+export function SessionExpired() {
+  const location = useLocation()
+  const returnTo = (location.state as { returnTo?: string } | null)?.returnTo
+  return <div className="space-y-4">
+    <PageHeading eyebrow="Account security" title="Your session has expired">For your security, you’ve been signed out after a period of inactivity. Sign in again to continue.</PageHeading>
+    <Link to="/login" replace state={{ returnTo }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent">Sign in again <Icon name="arrow" className="size-4" /></Link>
+  </div>
+}
+
+export function AccountUnavailable() {
+  const { state } = useLocation()
+  const suspended = (state as { status?: string } | null)?.status === 'Suspended'
+  return <div className="space-y-4">
+    <PageHeading eyebrow="Account status" title={suspended ? 'Account suspended' : 'Account unavailable'}>Your account can’t access Air Visitor at this time. Contact support for help with your account status.</PageHeading>
+    <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Contact support</summary><p className="mt-2 text-sm leading-relaxed text-muted">Contact your Air Visitor administrator to request a review of your account status.</p></details>
+    <BackToLogin />
+  </div>
 }

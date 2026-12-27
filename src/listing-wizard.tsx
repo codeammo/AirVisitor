@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router'
 import { useDemo } from './demo-account'
-import { emptyListing, mapAnchors, propertyTypes, unitRows, type HostListing, type ListingInput } from './host-data'
+import { emptyListing, listingIssues, mapAnchors, propertyTypes, unitRows, type HostListing, type ListingInput } from './host-data'
 import ListingPropertyIcon from './listing-property-icon'
 import { NoPermission } from './host-management'
 import SouthernMap, { fullMap } from './southern-map'
@@ -9,7 +9,7 @@ import { dateKey, dateLabel, districts, money, refundRule, type Room } from './t
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, sectionTitle, TextArea, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
-import { Button, ErrorState, Field, Icon, Input, Note, selectStyle } from './ui'
+import { Button, ErrorState, Field, Icon, Input, Modal, Note, selectStyle } from './ui'
 
 const steps = ['Property details', 'Photos', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
 const sections = [
@@ -83,6 +83,12 @@ function Wizard({ existing }: { existing?: HostListing }) {
   const back = mode === 'Co-host' ? { to: '/workspace/properties', label: 'Back to shared properties' } : listingBack
   const navigate = useNavigate()
   const [input, setInput] = useState(() => existing?.working ?? existing?.input ?? emptyListing())
+  const initial = useRef(JSON.stringify(input))
+  const leaving = useRef(false)
+  const dirty = JSON.stringify(input) !== initial.current
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  const [attempted, setAttempted] = useState(false)
+  const issues = listingIssues(input)
   const [step, setStep] = useState(0)
   const [substep, setSubstep] = useState(0)
   const [error, setError] = useState('')
@@ -96,6 +102,12 @@ function Wizard({ existing }: { existing?: HostListing }) {
   const shouldFocus = useRef(false)
   const locationPins = mapAnchors.filter((pin) => pin.district === input.district)
   useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => { if (!leaving.current) { event.preventDefault(); event.returnValue = '' } }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
     if (shouldFocus.current) heading.current?.focus({ preventScroll: true })
   }, [step, substep])
@@ -104,8 +116,13 @@ function Wizard({ existing }: { existing?: HostListing }) {
   function nextSection() { if (substep < sections[step].length - 1) go(step, substep + 1); else if (step < steps.length - 1) go(step + 1) }
   function previousSection() { if (substep > 0) go(step, substep - 1); else if (step > 0) go(step - 1, sections[step - 1].length - 1) }
   function save(publish: boolean) {
-    const issue = traveler.saveListing(existing?.id, input, publish, { skipListingValidation: true })
+    if (publish) {
+      setAttempted(true)
+      if (issues.length) { go(5, 1); return }
+    }
+    const issue = traveler.saveListing(existing?.id, input, publish)
     if (issue) { setError(issue); return }
+    leaving.current = true
     navigate(back.to, { replace: !existing })
   }
   function pickLocation(point: { x: number; y: number }) {
@@ -215,8 +232,17 @@ function Wizard({ existing }: { existing?: HostListing }) {
           <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Booking options</h4><ul className="mt-2 space-y-1 text-sm">{unitRows(input).map((unit) => <li key={unit.id}>{unit.name || 'Unnamed room'} · {unit.guests} guests · {money(unit.usd, currency, 2)}/night</li>)}</ul><p className={`mt-2 ${detailText}`}>{input.availableFrom ? `Available from ${dateLabel(input.availableFrom)}` : 'Available starting today'}</p></div><div className="space-y-2 rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Amenities and rules</h4><p className={detailText}>{input.amenities.join(', ') || 'No amenities selected'}</p><p className={`wrap-break-word whitespace-pre-wrap ${detailText}`}>{input.houseRules || 'No house rules yet.'}</p><p className={detailText}>{refundRule(input)}</p></div></div>
         </div>}
         {step === 5 && substep === 1 && <div className="space-y-4">
+          {issues.length ? <div className="space-y-3" role="status">
+            <p className="text-sm font-semibold text-ink">{issues.length} {issues.length === 1 ? 'item needs' : 'items need'} attention before publishing</p>
+            <ul className="divide-y divide-line rounded-xl border border-line">{issues.map((issue) => <li key={issue.text}>
+              <button type="button" onClick={() => go(issue.step, issue.section)} className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-sm text-ink hover:text-accent">
+                <span><span className="block font-semibold text-accent">{sections[issue.step][issue.section]}</span><span className="text-muted">{issue.text}</span></span><Icon name="arrow" className="size-4 shrink-0" />
+              </button>
+            </li>)}</ul>
+          </div> : <p role="status" className="text-sm font-semibold text-accent">All required details are ready.</p>}
           <Note>Your listing will be visible to travelers after it is published.</Note>
         </div>}
+        {attempted && step !== 5 && issues.filter((issue) => issue.step === step && issue.section === substep).map((issue) => <p key={issue.text} role="alert" className="text-sm text-red-700">{issue.text}</p>)}
         {error && <ErrorState>{error}</ErrorState>}
         </div>
         </div>
@@ -238,7 +264,12 @@ function Wizard({ existing }: { existing?: HostListing }) {
       </section>
     </div>
   </>
-  return <ListingPage editing={Boolean(existing)} backTo={back.to} reading={reading} onSave={() => save(false)}>{content}</ListingPage>
+  return <ListingPage editing={Boolean(existing)} backTo={back.to} reading={reading} onSave={() => save(false)}>{content}
+    {blocker.state === 'blocked' && <Modal title="Leave without saving?" onClose={() => blocker.reset()}>
+      <p className={detailText}>Your changes will be lost if you leave this page.</p>
+      <div className={`${actions} mt-5`}><Button variant="secondary" onClick={() => blocker.reset()}>Keep editing</Button><Button onClick={() => blocker.proceed()}>Discard changes</Button></div>
+    </Modal>}
+  </ListingPage>
 }
 
 export default function ListingWizard() {

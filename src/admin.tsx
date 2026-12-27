@@ -3,6 +3,7 @@ import BrandMark from './brand-mark'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeading } from './auth-pages'
 import { adminEmail, useDemo, type AccountStatus } from './demo-account'
+import ErrorPage from './error-page'
 import { addDays, dateKey, dateLabel } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, formValue, MessageTime, panel, sectionTitle, TextArea, timestamp } from './traveler-shell'
@@ -295,12 +296,54 @@ function Reports() {
   </>
 }
 
-function Audit() {
+function Audit({ id }: { id?: string }) {
   const { activity } = useDemo()
   const [query, setQuery] = useState('')
-  const entries = activity.filter((entry) => entry.admin && `${entry.who} ${entry.action} ${entry.subject}`.toLowerCase().includes(query.trim().toLowerCase()))
-  return <><Heading title="Audit log">See who performed each administrator action, its subject, and when it happened.</Heading>
-    <div className={`${panel} space-y-4`}><Field id="audit-search" label="Search actor, action, or subject"><Input id="audit-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></Field><Feed entries={entries} empty="No matching audit entries." /></div>
+  const [scope, setScope] = useState('All activity')
+  const [action, setAction] = useState('All actions')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [page, setPage] = useState(1)
+  const valid = !from || !to || from <= to
+  const actionsList = [...new Set(activity.map((entry) => entry.action))].sort()
+  const entries = valid ? activity.filter((entry) => {
+    const day = dateKey(new Date(entry.at))
+    return (scope === 'All activity' || (scope === 'Administrator' ? entry.admin : !entry.admin)) &&
+      (action === 'All actions' || entry.action === action) && (!from || day >= from) && (!to || day <= to) &&
+      `${entry.who} ${entry.action} ${entry.subject}`.toLowerCase().includes(query.trim().toLowerCase())
+  }).sort((a, b) => b.at - a.at) : []
+  const pages = Math.max(1, Math.ceil(entries.length / 10))
+  const current = Math.min(page, pages)
+  function reset() { setQuery(''); setScope('All activity'); setAction('All actions'); setFrom(''); setTo(''); setPage(1) }
+  if (id) {
+    const entry = activity.find((item) => item.id === id)
+    if (!entry) return <ErrorPage status={404} homeTo="/admin/audit" />
+    return <><Heading title="Audit entry" back="/admin/audit">Recorded activity details.</Heading>
+      <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>{entry.action}</h2>
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">{[
+          ['Recorded at', timestamp(entry.at)], ['Actor', entry.who], ['Subject', entry.subject],
+          ['Activity type', entry.admin ? 'Administrator' : 'Platform'], ['Entry ID', entry.id],
+        ].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted">{label}</dt><dd className="mt-1 wrap-break-word font-medium text-ink">{value}</dd></div>)}</dl>
+      </section></>
+  }
+  return <><Heading title="Audit log">Review recorded administrator and platform activity.</Heading>
+    <div className={`${panel} space-y-4`}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field id="audit-search" label="Search"><Input id="audit-search" type="search" placeholder="Actor, action, or subject" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} /></Field>
+        <Field id="audit-scope" label="Activity type"><select id="audit-scope" className={`${selectStyle} w-full`} value={scope} onChange={(event) => { setScope(event.target.value); setPage(1) }}>{['All activity', 'Administrator', 'Platform'].map((item) => <option key={item}>{item}</option>)}</select></Field>
+        <Field id="audit-action" label="Action"><select id="audit-action" className={`${selectStyle} w-full`} value={action} onChange={(event) => { setAction(event.target.value); setPage(1) }}><option>All actions</option>{actionsList.map((item) => <option key={item}>{item}</option>)}</select></Field>
+        <Field id="audit-from" label="From date"><Input id="audit-from" type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></Field>
+        <Field id="audit-to" label="Through date"><Input id="audit-to" type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></Field>
+      </div>
+      {!valid && <p role="alert" className="text-sm text-red-700">The end date must be on or after the start date.</p>}
+      <Button variant="secondary" onClick={reset}>Clear filters</Button>
+      <p className={detailText}>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</p>
+      {entries.length ? <ul className="divide-y divide-line">{entries.slice((current - 1) * 10, current * 10).map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="min-w-0"><p className="text-sm font-semibold text-ink">{entry.action}</p><p className={`${detailText} wrap-break-word`}>{entry.subject} · {entry.who}</p><time className={detailText} dateTime={new Date(entry.at).toISOString()}>{timestamp(entry.at)}</time></div>
+        <Link className={linkButton} to={`/admin/audit/${encodeURIComponent(entry.id)}`}>View entry</Link>
+      </li>)}</ul> : valid && <EmptyState title="No matching entries">Adjust the filters to see more activity.</EmptyState>}
+      {pages > 1 && <div className="flex items-center justify-between gap-2"><Button variant="secondary" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button><span className={detailText}>Page {current} of {pages}</span><Button variant="secondary" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</Button></div>}
+    </div>
   </>
 }
 
@@ -313,8 +356,8 @@ export default function AdminSection() {
   if (section === 'listings' && !id) return <Listings data={adminData} />
   if (section === 'disputes') return <Disputes key={id ?? 'cases'} id={id} data={adminData} />
   if (section === 'reports' && !id) return <Reports />
-  if (section === 'audit' && !id) return <Audit />
+  if (section === 'audit') return <Audit id={id} />
   if (section === 'overview' && !id) return <Overview data={adminData} />
-  return <Heading title="Admin page not found" back="/admin/overview">Use the administrator sidebar to continue.</Heading>
+  return <ErrorPage status={404} homeTo="/admin/overview" />
 }
 

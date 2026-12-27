@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
+import ErrorPage from './error-page'
 import { ExperienceActions } from './experience-actions'
 import { unitRows, type HostListing } from './host-data'
 import { exportCalendar, permissions, type Invitation, type Permission } from './host-operations'
-import { bookingConfig, dateKey, dateLabel, money, serviceFeeLabel } from './traveler-data'
+import { dateKey, dateLabel, linkedSelection } from './traveler-data'
 import { linkButton, StayPhoto, TravelIcon } from './traveler-discover'
 import { actions, detailText, formValue, panel, primaryLink, sectionTitle, timestamp, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
 import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, selectStyle, StatusBadge } from './ui'
 
 export function NoPermission() {
-  const { mode } = useDemo()
-  return <TravelerPage title="No permission" eyebrow={`${mode} workspace`} description="Your current account doesn’t have access to this tool or property. Ask the property host to update your permissions."><Link to="/workspace" className={linkButton}>Back to workspace</Link></TravelerPage>
+  return <ErrorPage status={403} />
 }
 
 function WorkspacePage({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
@@ -95,6 +95,7 @@ function UnitSyncSettings({ listing, unit }: { listing: HostListing; unit: strin
   const { ical, google } = traveler.sync[listing.id]?.[unit] ?? {}
   const [url, setUrl] = useState(ical?.url ?? '')
   const [exportUrl, setExportUrl] = useState('')
+  const [disconnect, setDisconnect] = useState<'ical' | 'google' | null>(null)
   const property = traveler.propertyById(listing.id)
   const file = property ? exportCalendar(property, unit, traveler.trips) : ''
   useEffect(() => {
@@ -105,16 +106,22 @@ function UnitSyncSettings({ listing, unit }: { listing: HostListing; unit: strin
   }, [file])
   const update = (source: 'ical' | 'google', action: 'sync' | 'error' | 'disconnect', address?: string) => traveler.syncCalendar(listing.id, unit, source, action, address)
   const last = (at?: number) => at ? <time dateTime={new Date(at).toISOString()}>{timestamp(at)}</time> : 'Never'
+  const imported = [
+    ...(ical?.days ?? []).map((day) => ({ day, source: 'iCal' })),
+    ...(google?.days ?? []).map((day) => ({ day, source: 'Google' })),
+  ]
+  const conflicts = imported.filter(({ day }) => traveler.trips.some((trip) => !trip.cancelled && trip.propertyId === listing.id && day >= trip.start && day < trip.end && linkedSelection([unit], trip.selection)) ||
+    Object.entries(listing.calendar).some(([other, days]) => linkedSelection([unit], [other]) && days[day]?.manual))
   return <div className="grid items-start gap-4 lg:grid-cols-2">
     <section className={`${panel} space-y-4`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon"><TravelIcon name="calendar" /></span><h2 className={sectionTitle}>iCal import & export</h2></div><StatusBadge status={ical?.connected ? 'Connected' : 'Not connected'} /></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon"><TravelIcon name="calendar" /></span><h2 className={sectionTitle}>iCal import & export</h2></div><StatusBadge status={ical?.error ? 'Needs attention' : ical?.connected ? 'Connected' : 'Not connected'} /></div>
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); update('ical', 'sync', url.trim()) }}>
         <Field id="ical-import" label="iCal import URL"><Input id="ical-import" inputMode="url" autoComplete="off" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://calendar.example.com/calendar.ics" required className="!text-sm" /></Field>
         <div className={actions}><Button type="submit">{ical?.connected ? 'Sync now' : 'Save URL and sync'}</Button></div>
       </form>
-      <p className={detailText} role="status">Last synced: {last(ical?.last)}{ical?.days?.length ? ` · Imported ${ical.days.map(dateLabel).join(', ')}` : ''}</p>
-      {ical?.error && <ErrorState>{ical.error}</ErrorState>}
-      {ical?.connected && <div className={actions}><Button variant="quiet" onClick={() => { update('ical', 'disconnect'); setUrl('') }}>Disconnect iCal</Button></div>}
+      <p className={detailText} role="status">Last synced: {last(ical?.last)} · {ical?.days?.length ?? 0} imported nights</p>
+      {ical?.error && <p role="alert" className="text-sm leading-relaxed text-red-700">{ical.error}</p>}
+      {ical?.connected && <div className={actions}><Button variant="quiet" onClick={() => setDisconnect('ical')}>Disconnect iCal</Button></div>}
       <div className="space-y-3 border-t border-line pt-4">
         <Field id="ical-export" label="iCal export URL"><Input id="ical-export" readOnly value={exportUrl} placeholder="Publish this listing to export dates" onFocus={(event) => event.target.select()} className="!text-sm" /></Field>
         <p className={detailText}>This URL works in the current browser while this feed is open. Download the file to keep a snapshot of unavailable dates. It contains no guest details.</p>
@@ -122,12 +129,18 @@ function UnitSyncSettings({ listing, unit }: { listing: HostListing; unit: strin
       </div>
     </section>
     <section className={`${panel} space-y-4`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon font-bold">G</span><h2 className={sectionTitle}>Google Calendar</h2></div><StatusBadge status={google?.connected ? 'Connected' : 'Not connected'} /></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon font-bold">G</span><h2 className={sectionTitle}>Google Calendar</h2></div><StatusBadge status={google?.error ? 'Needs attention' : google?.connected ? 'Connected' : 'Not connected'} /></div>
       <p className={detailText}>Connect your Google Calendar to sync unavailable nights.</p>
-      <p className={detailText} role="status">Last synced: {last(google?.last)}{google?.days?.length ? ` · Imported ${google.days.map(dateLabel).join(', ')}` : ''}</p>
-      {google?.error && <ErrorState>{google.error}</ErrorState>}
-      <div className={actions}><Button onClick={() => update('google', 'sync')}>{google?.connected ? 'Sync now' : 'Connect Google Calendar'}</Button>{google?.connected && <Button variant="quiet" onClick={() => update('google', 'disconnect')}>Disconnect Google Calendar</Button>}</div>
+      <p className={detailText} role="status">Last synced: {last(google?.last)} · {google?.days?.length ?? 0} imported nights</p>
+      {google?.error && <p role="alert" className="text-sm leading-relaxed text-red-700">{google.error}</p>}
+      <div className={actions}><Button onClick={() => update('google', 'sync')}>{google?.connected ? 'Sync now' : 'Connect Google Calendar'}</Button>{google?.connected && <Button variant="quiet" onClick={() => setDisconnect('google')}>Disconnect Google Calendar</Button>}</div>
     </section>
+    <section className={`${panel} space-y-3 lg:col-span-2`}>
+      <h2 className={sectionTitle}>Imported availability</h2>
+      {conflicts.length > 0 && <div className="space-y-2"><p role="alert" className="text-sm text-red-700">Some imported nights overlap a booking, hold or linked block. Review these dates in the calendar.</p><ul className="text-sm text-muted">{conflicts.map(({ day, source }) => <li key={`${source}-${day}`}>{dateLabel(day)} · {source}</li>)}</ul><Link className={linkButton} to={`/workspace/calendar?listing=${encodeURIComponent(listing.id)}`}>Review calendar</Link></div>}
+      {imported.length ? <ul className="divide-y divide-line">{imported.sort((a, b) => a.day.localeCompare(b.day)).map(({ day, source }) => <li key={`${source}-${day}`} className="flex justify-between gap-3 py-2 text-sm"><span>{dateLabel(day)}</span><span className="text-muted">{source}</span></li>)}</ul> : <p className={detailText}>Imported nights will appear here after a calendar sync.</p>}
+    </section>
+    {disconnect && <Modal title={`Disconnect ${disconnect === 'ical' ? 'iCal' : 'Google Calendar'}?`} onClose={() => setDisconnect(null)}><div className="space-y-4"><p className={detailText}>Imported blocks from this connection will be removed. Existing bookings and manual blocks will remain.</p><div className={actions}><Button onClick={() => { update(disconnect, 'disconnect'); if (disconnect === 'ical') setUrl(''); setDisconnect(null) }}>Disconnect</Button><Button variant="secondary" onClick={() => setDisconnect(null)}>Cancel</Button></div></div></Modal>}
   </div>
 }
 
@@ -143,36 +156,6 @@ export function CalendarSyncSettings({ listing }: { listing: HostListing }) {
     <SyncProperty key={listing.id} listing={listing} />
   </>
 }
-
-export function Payouts() {
-  const { currency } = useDemo()
-  const traveler = useTraveler()
-  const listings = useManagedSelection()
-  const [filter, setFilter] = useState('All')
-  const items = traveler.payoutTrips.filter((trip) => listings.some((listing) => listing.id === trip.propertyId)).sort((a, b) => b.end.localeCompare(a.end))
-  const fee = bookingConfig.serviceFee
-  const status = (id: string) => id === 'demo-past' ? 'Paid' : 'Pending'
-  const net = (gross: number) => gross - (fee ?? 0)
-  const filtered = items.filter((item) => filter === 'All' || status(item.id) === filter)
-  return <WorkspacePage title="Payouts" description="Review earnings and payout history for completed stays.">
-    <div className="mb-5 grid gap-3 sm:grid-cols-3">{[
-      { label: 'Gross from completed stays', value: money(items.reduce((sum, item) => sum + item.total, 0), currency, 2) },
-      ...['Pending', 'Paid'].map((state) => ({ label: `${state} net`, value: money(items.filter((item) => status(item.id) === state).reduce((sum, item) => sum + net(item.total), 0), currency, 2) })),
-    ].map((item) => <div key={item.label} className={`${panel} space-y-2`}><p className={detailText}>{item.label}</p><p className="text-2xl font-bold tracking-tight">{item.value}</p></div>)}</div>
-    <div className="mb-5"><Note>{serviceFeeLabel} is not deducted until confirmed. Net currently reflects gross earnings; cancelled stays are excluded.</Note></div>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className={sectionTitle}>Payout history</h2><div className={actions} aria-label="Filter payouts">{['All', 'Pending', 'Paid'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div></div>
-    {filtered.length ? <ul className="divide-y divide-line rounded-2xl border border-line shadow-sm">{filtered.map((trip) => <li key={trip.id} className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_1.6fr]">
-      <div><h3 className="font-bold">{traveler.propertyName(trip.propertyId)}</h3><p className={detailText}>Checked out {dateLabel(trip.end)}{status(trip.id) === 'Paid' ? ` · Paid ${dateLabel(trip.end)}` : ''}</p></div>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{[
-        { label: 'Gross', value: money(trip.total, currency, 2) },
-        { label: serviceFeeLabel, value: fee === null ? 'TBC' : money(fee, currency, 2) },
-        { label: 'Net', value: money(net(trip.total), currency, 2) },
-        { label: 'Status', value: <StatusBadge status={status(trip.id)} /> },
-      ].map((item) => <div key={item.label}><dt className="mb-1 text-muted">{item.label}</dt><dd className="font-bold">{item.value}</dd></div>)}</dl>
-    </li>)}</ul> : <EmptyState title="No payouts in this view">Payout records appear after a stay ends.</EmptyState>}
-  </WorkspacePage>
-}
-
 
 export function HostExperiences() {
   const traveler = useTraveler()

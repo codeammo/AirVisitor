@@ -1,30 +1,41 @@
-import { useEffect, useState } from 'react'
-import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useRouteError } from 'react-router'
+import { Toaster, toast as hotToast } from 'react-hot-toast'
 import AdminSection, { AdminLayout, AdminLogin } from './admin'
-import ExperienceWizard from './experience-wizard'
 import { ExperienceCalendar } from './experience-actions'
-import { ForgotPassword, Login, ResetPassword, SignUp } from './auth-pages'
+import { AccountUnavailable, ForgotPassword, Login, ResetPassword, SessionExpired, SignUp } from './auth-pages'
 import { BookingDetail, ReviewPage } from './booking-pages'
 import { CheckoutPage, RequestDetail, RequestForm } from './checkout-pages'
 import { DemoProvider, useDemo } from './demo-account'
-import ListingWizard from './listing-wizard'
+import { PayoutDetail, PayoutSettings } from './host-payouts'
 import { Header, MobileTabs, Workspace } from './market'
-import PropertyPage from './property-page'
 import { Discover, TravelerGate } from './traveler-discover'
-import { ExperienceDetail, MessagesPage, NotificationsPage } from './traveler-services'
+import { ExperienceDetail, MessagesPage, NotificationsPage, PaymentDetail } from './traveler-services'
+import { ProfilePage } from './traveler-services'
 import ProfileAdapter from './pages/ProfileAdapter'
 import { TravelerProvider } from './traveler-state'
-import { Icon, Toast } from './ui'
+import { Icon, LoadingState } from './ui'
 import BrandMark from './brand-mark'
 import Verification from './verification'
+import ErrorPage, { type ErrorStatus } from './error-page'
 
 const seasons = ['Winter', 'Spring', 'Summer', 'Autumn'] as const
 const districts = ['Galle', 'Matara', 'Hambantota']
 type Season = Lowercase<(typeof seasons)[number]>
+const ListingWizard = lazy(() => import('./listing-wizard'))
+const ExperienceWizard = lazy(() => import('./experience-wizard'))
+const PropertyPage = lazy(() => import('./property-page'))
 
 function currentSeason(): Season {
   const month = new Date().getMonth()
   return month === 11 || month < 2 ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn'
+}
+
+function RouteError() {
+  const error = useRouteError()
+  const code = isRouteErrorResponse(error) ? error.status : 500
+  const status: ErrorStatus = [400, 403, 404, 500, 503].includes(code) ? code as ErrorStatus : 500
+  return <div data-season={currentSeason()} className="flex min-h-dvh flex-col bg-white text-ink"><ErrorPage status={status} /></div>
 }
 
 function Brand() {
@@ -37,33 +48,92 @@ function Brand() {
   )
 }
 
+function ConnectionNotice() {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const connected = () => setOnline(true)
+    const disconnected = () => setOnline(false)
+    window.addEventListener('online', connected)
+    window.addEventListener('offline', disconnected)
+    return () => { window.removeEventListener('online', connected); window.removeEventListener('offline', disconnected) }
+  }, [])
+  return <div role="status" aria-live="polite" aria-atomic="true">
+    {!online && <div className="flex items-start justify-center gap-2 bg-[#fff3d9] px-5 py-2.5 text-sm text-[#684713]">
+      <Icon name="info" className="mt-0.5 size-4 shrink-0" />
+      <p><strong>You're offline.</strong> Some pages and updates may be unavailable until you reconnect.</p>
+    </div>}
+  </div>
+}
+
+function RouteContent() {
+  const { pathname, hash } = useLocation()
+  useEffect(() => {
+    const anchor = hash && document.getElementById(hash.slice(1))
+    if (anchor) { anchor.scrollIntoView(); return }
+    window.scrollTo(0, 0)
+    const heading = document.querySelector<HTMLElement>('main h1')
+    if (heading) {
+      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      document.title = `Air Visitor — ${heading.textContent}`
+    }
+  }, [pathname, hash])
+  return <Outlet />
+}
+
 function Layout() {
   const [season, setSeason] = useState<Season | ''>('')
-  const { account, mode, toast, setToast } = useDemo()
-  const { pathname, hash } = useLocation()
+  const { account, mode, toast, setToast, expireSession } = useDemo()
+  const { pathname, search, hash } = useLocation()
+  const navigate = useNavigate()
+  const accountEmail = account?.email
   const adminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
   const listingEditor = /^\/workspace\/(?:listings|experiences)\/(?:new|[^/]+\/edit)\/?$/.test(pathname)
   const mobileTabs = !adminRoute && !listingEditor && account?.verification === 'Verified' && mode === 'Traveler'
   const reserveBar = mobileTabs && /^\/stays\/[^/]+$/.test(pathname)
   useEffect(() => {
-    const anchor = hash && document.getElementById(hash.slice(1))
-    if (anchor) anchor.scrollIntoView()
-    else window.scrollTo(0, 0)
-    const heading = document.querySelector<HTMLElement>('main h1')
-    if (heading) {
-      heading.focus({ preventScroll: true })
-      document.title = `Air Visitor — ${heading.textContent}`
+    if (!accountEmail) return
+    const idleLimit = 30 * 60 * 1000
+    let lastActivity = Date.now()
+    let timer: number
+    const check = () => {
+      const remaining = idleLimit - (Date.now() - lastActivity)
+      if (remaining > 0) { timer = window.setTimeout(check, remaining); return }
+      expireSession()
+      navigate('/session-expired', { replace: true, state: { returnTo: pathname + search + hash } })
     }
-  }, [pathname, hash])
+    const activity = () => { lastActivity = Date.now() }
+    const visibility = () => { if (document.visibilityState === 'visible' && Date.now() - lastActivity >= idleLimit) { window.clearTimeout(timer); check() } }
+    timer = window.setTimeout(check, idleLimit)
+    window.addEventListener('pointerdown', activity)
+    window.addEventListener('keydown', activity)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', activity)
+      window.removeEventListener('keydown', activity)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [accountEmail, expireSession, navigate, pathname, search, hash])
   useEffect(() => {
     if (!toast) return
-    const timeout = window.setTimeout(() => setToast(''), 6000)
-    return () => window.clearTimeout(timeout)
+    hotToast.success(toast, {
+      duration: 6000,
+      style: { border: '1px solid var(--color-accent)', padding: '16px', color: 'var(--text-strong)', background: '#ffffff' },
+      iconTheme: { primary: 'var(--color-accent)', secondary: '#ffffff' },
+    })
+    setToast('')
   }, [toast, setToast])
   return (
     <div data-season={season || currentSeason()} className="flex min-h-dvh flex-col bg-white text-ink">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+      <ConnectionNotice />
       {!adminRoute && !listingEditor && <Header brand={<Brand />} />}
-      <Outlet />
+      <div id="main-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
+        <Suspense fallback={<main className="mx-auto w-full max-w-3xl px-5 py-10"><LoadingState>Loading page…</LoadingState></main>}>
+          <RouteContent />
+        </Suspense>
+      </div>
       {!listingEditor && <footer className={`mx-auto w-full max-w-[1600px] px-5 sm:px-9 lg:px-12 ${mobileTabs ? 'mb-[calc(64px+env(safe-area-inset-bottom))] lg:mb-0' : ''} ${reserveBar ? 'pb-[76px] lg:pb-0' : ''}`}>
         <div className="flex min-h-[78px] flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line py-2.5">
           <div className="flex flex-wrap items-center gap-x-5"><p className="text-sm text-muted">© {new Date().getFullYear()} Air Visitor</p>{!adminRoute && <Link to="/admin/login" className="inline-flex min-h-11 items-center rounded-md text-sm font-bold text-muted hover:underline">Administrator</Link>}</div>
@@ -81,7 +151,7 @@ function Layout() {
         </div>
       </footer>}
       {mobileTabs && <MobileTabs />}
-      {toast && <Toast message={toast} onClose={() => setToast('')} offset={reserveBar ? 'reserve' : mobileTabs ? 'tabs' : undefined} />}
+      <Toaster position="bottom-right" containerStyle={{ zIndex: 1000, bottom: reserveBar ? 'var(--toast-reserve-bottom)' : mobileTabs ? 'var(--toast-tabs-bottom)' : 16 }} />
     </div>
   )
 }
@@ -128,6 +198,7 @@ function AuthLayout() {
 const router = createBrowserRouter([
   {
     path: '/',
+    errorElement: <RouteError />,
     element: <DemoProvider><TravelerProvider><Layout /></TravelerProvider></DemoProvider>,
     children: [
       { index: true, element: <Navigate to="/login" replace /> },
@@ -138,10 +209,14 @@ const router = createBrowserRouter([
           { path: 'sign-up', Component: SignUp },
           { path: 'forgot-password', Component: ForgotPassword },
           { path: 'reset-password', Component: ResetPassword },
+          { path: 'session-expired', Component: SessionExpired },
+          { path: 'account-unavailable', Component: AccountUnavailable },
         ],
       },
       { path: 'verify', Component: Verification },
       { path: 'workspace/:section?', Component: Workspace },
+      { path: 'workspace/payouts/settings', Component: PayoutSettings },
+      { path: 'workspace/payouts/:id', Component: PayoutDetail },
       { path: 'workspace/listings/new', Component: ListingWizard },
       { path: 'workspace/listings/:id/edit', Component: ListingWizard },
       { path: 'workspace/experiences/new', Component: ExperienceWizard },
@@ -152,19 +227,21 @@ const router = createBrowserRouter([
       { path: 'stays/:id/request', element: <TravelerGate><RequestForm /></TravelerGate> },
       { path: 'requests/:id', element: <TravelerGate><RequestDetail /></TravelerGate> },
       { path: 'checkout/:id', element: <TravelerGate><CheckoutPage key="checkout" /></TravelerGate> },
+      { path: 'payments/:id', element: <TravelerGate><PaymentDetail /></TravelerGate> },
       { path: 'bookings/:id', element: <TravelerGate><BookingDetail /></TravelerGate> },
       { path: 'bookings/:id/review', element: <TravelerGate><ReviewPage /></TravelerGate> },
       { path: 'messages/:id', element: <TravelerGate><MessagesPage /></TravelerGate> },
       { path: 'experiences/:id', element: <TravelerGate><ExperienceDetail /></TravelerGate> },
       { path: 'notifications', element: <TravelerGate shared><NotificationsPage /></TravelerGate> },
       { path: 'profile', element: <TravelerGate shared><ProfileAdapter /></TravelerGate> },
+      { path: 'account-settings', element: <TravelerGate shared><ProfilePage /></TravelerGate> },
       { path: 'admin/login', Component: AdminLogin },
       { path: 'admin', Component: AdminLayout, children: [
         { index: true, element: <Navigate to="/admin/overview" replace /> },
         { path: ':section/:id?', Component: AdminSection },
-        { path: '*', element: <Navigate to="/admin/overview" replace /> },
+        { path: '*', element: <ErrorPage status={404} homeTo="/admin/overview" /> },
       ] },
-      { path: '*', element: <Navigate to="/login" replace /> },
+      { path: '*', element: <ErrorPage status={404} /> },
     ],
   },
 ])

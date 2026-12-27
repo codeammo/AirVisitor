@@ -104,7 +104,3 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     <div className="mb-4 flex items-center justify-between gap-3"><h2 id="dialog-title" className="text-xl font-bold">{title}</h2><Button variant="quiet" className="w-11 shrink-0 !px-0" onClick={onClose} aria-label="Close dialog" autoFocus><Icon name="close" /></Button></div>{children}
   </dialog>
 }
-
-export function Toast({ message, onClose, offset }: { message: string; onClose: () => void; offset?: 'tabs' | 'reserve' }) {
-  return <div className={`fixed right-4 z-10 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl border border-line bg-white px-3 py-1 shadow-lg ${offset === 'reserve' ? 'bottom-[calc(152px+env(safe-area-inset-bottom))] lg:bottom-4' : offset === 'tabs' ? 'bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4' : 'bottom-4'}`}><span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-on-accent"><Icon name="check" className="size-4" /></span><p role="status" className="text-sm">{message}</p><Button variant="quiet" aria-label="Dismiss message" className="w-11 shrink-0 !px-0" onClick={onClose}><Icon name="close" className="size-4" /></Button></div>
-}

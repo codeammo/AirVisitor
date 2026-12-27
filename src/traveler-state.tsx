@@ -2,14 +2,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { neatEmail, sampleEmail, useDemo } from './demo-account'
 import { allowedDistrict, listingIssues, seedListings, sharedPropertyId, toProperty, unitRows, updateCalendar, type CalendarAction, type HostListing, type ListingInput } from './host-data'
 import { hasPermission, permissions, withSyncBlocks, type Invitation, type Permission, type SyncSource, type UnitSync } from './host-operations'
-import { addDays, bookingConfig, cancelDays, dateKey, experiences as seedExperiences, isAvailable, linkedSelection, mockTrips, nightsBetween, priceTotal, properties, selectionInfo, staySubtotal, type Currency, type StaySelection, type Trip } from './traveler-data'
+import { payoutSummary, type PayoutDestination, type PayoutRecord } from './payout-data'
+import { addDays, bookingConfig, cancelDays, dateKey, dateLabel, experiences as seedExperiences, isAvailable, linkedSelection, mockTrips, nightsBetween, priceTotal, properties, selectionInfo, staySubtotal, type Currency, type StaySelection, type Trip } from './traveler-data'
 
 type RequestStatus = 'Pending' | 'Approved' | 'Declined' | 'Expired' | 'Booked'
 type StayRequest = StaySelection & { id: string; owner: string; message: string; status: RequestStatus; expires: number; bookingId?: string }
 type ExperienceChoice = { experienceId: string; day: string; guests: number; tripId?: string }
 type ExperienceBooking = ExperienceChoice & { id: string; owner: string; total: number; currency: Currency }
-type Draft = { id: string; owner: string; stay?: StaySelection; experience?: ExperienceChoice; requestId?: string; holdUntil: number; status: 'Ready' | 'Failed' | 'Unavailable' | 'Confirmed'; bookingId?: string; experienceBookingId?: string }
-type Transaction = { id: string; owner: string; title: string; status: 'Succeeded' | 'Failed' | 'Refunded'; total: number; currency: Currency; at: number }
+type Draft = { id: string; owner: string; stay?: StaySelection; experience?: ExperienceChoice; requestId?: string; holdUntil: number; quotedStaySubtotal?: number; status: 'Ready' | 'Pending' | 'Failed' | 'Unavailable' | 'Confirmed'; bookingId?: string; experienceBookingId?: string; transactionId?: string }
+type Transaction = { id: string; owner: string; title: string; status: 'Pending' | 'Succeeded' | 'Failed' | 'Refunded'; total: number; currency: Currency; at: number; bookingId?: string; checkoutId?: string; subtotal?: number; fee?: number; refundOf?: string }
 type Notice = { id: string; owner: string; title: string; text: string; to: string; at: number; read: boolean }
 type Message = { id: string; owner: string; propertyId: string; from: 'you' | 'host'; text: string; at: number; requestId?: string }
 type Review = { tripId: string; propertyId: string; name: string; rating: string; text: string }
@@ -47,6 +48,11 @@ function useTravelerState() {
   const [hostRead, setHostRead] = useState<Record<string, string[]>>({})
   const [activities, setActivities] = useState<ExperienceBooking[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>(() => seededTrips().filter((trip) => trip.owner).map((trip) => ({ id: trip.id, owner: trip.owner, title: properties.find((property) => property.id === trip.propertyId)!.name, status: 'Succeeded', total: trip.total, currency: 'USD', at: Date.now() - 14 * 86400000 })))
+  const [payoutRecords, setPayoutRecords] = useState<Record<string, PayoutRecord>>(() => ({
+    'past-stay': { status: 'Paid', paidAt: addDays(dateKey(), -8), feeAmount: 0 },
+    'demo-payout-queued': { status: 'Failed', reason: 'The payout destination needs verification.' },
+  }))
+  const [payoutDestinations, setPayoutDestinations] = useState<Record<string, PayoutDestination>>({})
   const [notices, setNotices] = useState<Notice[]>(() => [
     { id: 'reminder', owner: sampleEmail, title: 'Stay reminder', text: 'Your Tangalle stay is coming up. Check your booking for arrival details.', to: bookingPath('demo-upcoming'), at: Date.now() - 3600000, read: false },
     { id: 'update', owner: sampleEmail, title: 'Traveler update', text: 'You can now add a local experience to your stay.', to: '/workspace/experiences', at: Date.now() - 86400000, read: false },
@@ -87,7 +93,7 @@ function useTravelerState() {
   const experienceById = (id?: string) => experiences.find((entry) => entry.id === id)
   const propertyById = (id?: string) => catalog.find((property) => property.id === id)
   const liveRequest = (request: StayRequest, time: number): StayRequest => (request.status === 'Pending' || request.status === 'Approved') && (request.expires <= time || request.start < dateKey()) ? { ...request, status: 'Expired' } : request
-  const hold = (draft: Draft, time: number) => Boolean(draft.stay && (draft.status === 'Ready' || draft.status === 'Failed') && draft.holdUntil > time)
+  const hold = (draft: Draft, time: number) => Boolean(draft.stay && (draft.status === 'Ready' || draft.status === 'Failed' || draft.status === 'Pending') && draft.holdUntil > time)
   function inventory(time: number, ignoreId?: string, ignoreOwner?: string) {
     return [...reservations.filter((trip) => !trip.cancelled), ...drafts.flatMap((draft): Trip[] => draft.stay && hold(draft, time) && draft.id !== ignoreId && draft.owner !== ignoreOwner ? [{ ...draft.stay, id: draft.id, owner: '', total: 0, hold: true }] : [])]
   }
@@ -96,13 +102,16 @@ function useTravelerState() {
     return Boolean(property && stay.selection.length && (stay.selection.includes('whole') ? stay.selection.length === 1 && property.whole : stay.selection.every((unit) => property.rooms.some((room) => room.id === unit))) && nightsBetween(stay.start, stay.end) && stay.start >= dateKey() && Number.isInteger(stay.guests) && stay.guests >= 1 &&
       stay.guests <= selectionInfo(property, stay.selection).guests && isAvailable(property, stay.selection, stay.start, stay.end, inventory(time, ignoreId, ignoreOwner)))
   }
-  function saveListing(id: string | undefined, input: ListingInput, publish: boolean, options?: { skipListingValidation?: boolean }) {
+  function saveListing(id: string | undefined, input: ListingInput, publish: boolean) {
     const old = listings.find((item) => item.id === id)
     if (account?.verification !== 'Verified' || (id ? !can(id, 'Full Control') : mode !== 'Host')) return 'No permission to make this change.'
     if (publish) {
       if (id && moderated[id]) return 'This listing was removed by an administrator and cannot be republished.'
-      const issues = options?.skipListingValidation ? [] : listingIssues(input)
-      if (issues.length) return issues[0].text
+      const issues = listingIssues(input)
+      if (issues.length) {
+        record('Listing validation failed', input.name || 'Untitled listing')
+        return issues[0].text
+      }
       if (old) {
         const units = unitRows(input)
         const inUse = [...reservations.filter((trip) => !trip.cancelled), ...inventory(Date.now()).filter((trip) => trip.hold)].filter((trip) => trip.propertyId === old.id)
@@ -112,13 +121,15 @@ function useTravelerState() {
     const next: HostListing = { id: old?.id ?? key(), owner: old?.owner ?? owner, hostName: old ? old.hostName : account.name, status: publish ? 'Published' : 'Draft', input, calendar: old?.calendar ?? {} }
     const saved = !publish && old && old.status !== 'Draft' ? { ...old, working: input } : next
     setListings((items) => old ? items.map((item) => item.id === old.id ? saved : item) : [...items, saved])
-    if (publish) record(old?.status === 'Published' ? 'Listing updated' : 'Listing published', input.name)
+    record(publish ? old?.status === 'Published' ? 'Listing updated' : 'Listing published' : 'Listing draft saved', input.name || 'Untitled listing')
     setToast(publish ? 'Listing published and visible to travelers.' : old?.status === 'Published' ? 'Draft changes saved. The published listing is unchanged.' : old?.status === 'Hidden' ? 'Draft changes saved. The listing remains hidden.' : old?.status === 'Removed' ? 'Draft changes saved. The listing remains removed.' : 'Listing saved as a draft.')
     return ''
   }
   function removeListing(id: string) {
-    if (!can(id, 'Full Control')) return
+    const listing = listings.find((item) => item.id === id)
+    if (!listing || !can(id, 'Full Control') || listing.status === 'Removed') return
     setListings((items) => items.map((item) => item.id === id ? { ...item, status: 'Removed' } : item))
+    record('Listing removed by host', listing.input.name || id)
     setToast('Listing removed from Traveler search. Existing bookings are unchanged.')
   }
   function setListingVisibility(id: string, visible: boolean) {
@@ -126,6 +137,7 @@ function useTravelerState() {
     if (!listing || !can(id, 'Full Control') || moderated[id]) return
     if (visible ? listing.status !== 'Hidden' : listing.status !== 'Published') return
     setListings((items) => items.map((item) => item.id === id ? { ...item, status: visible ? 'Published' : 'Hidden' } : item))
+    record(visible ? 'Listing made visible' : 'Listing hidden', listing.input.name || id)
     setToast(visible ? 'Listing is visible to travelers again.' : 'Listing hidden from Traveler search. Existing bookings are unchanged.')
   }
   function reportListing(propertyId: string, reason: string) {
@@ -150,15 +162,30 @@ function useTravelerState() {
     const listing = listings.find((item) => item.id === id && item.status !== 'Removed')
     if (!can(id, action === 'block' || action === 'unblock' ? 'Block Calendar' : 'Full Control')) return 'No permission to change these dates.'
     if (!listing || !unitRows(listing.input).some((entry) => entry.id === unit) || start < dateKey()) return 'Choose a valid unit and a date from today onward.'
-    if ((action === 'block' || action === 'sync') && inventory(Date.now()).some((trip) => trip.propertyId === id && start < trip.end && end > trip.start && linkedSelection([unit], trip.selection))) return 'These dates overlap a reservation or checkout hold for this unit or a linked unit.'
+    const conflict = (action === 'block' || action === 'sync') && inventory(Date.now()).find((trip) => trip.propertyId === id && start < trip.end && end > trip.start && linkedSelection([unit], trip.selection))
+    if (conflict) return `${conflict.hold ? 'A checkout hold' : 'A reservation'} overlaps ${dateLabel(start > conflict.start ? start : conflict.start)} for this option or a linked unit. Choose different dates.`
     const updated = updateCalendar(listing.calendar, unit, start, end, action, price)
     if (updated === listing.calendar) return 'Choose an end date after the start, up to 366 nights. A rate must be greater than zero.'
     setListings((items) => items.map((item) => item.id === id ? { ...item, calendar: updated } : item))
+    record('Listing calendar updated', `${listing.input.name || id} · ${unit} · ${start} to ${end} · ${action}`)
     setToast('Calendar updated.')
     return ''
   }
   function notify(title: string, text: string, to: string, recipient = owner) {
     setNotices((items) => [{ id: key(), owner: recipient, title, text, to, at: Date.now(), read: false }, ...items])
+  }
+  function savePayoutDestination(bank: string, lastFour: string) {
+    if (mode !== 'Host' || !owner || !bank.trim() || !/^\d{4}$/.test(lastFour)) return false
+    setPayoutDestinations((items) => ({ ...items, [owner]: { bank: bank.trim(), lastFour, status: 'Awaiting verification' } }))
+    setToast('Payout destination details saved for verification.')
+    return true
+  }
+  function retryPayout(id: string) {
+    const trip = reservations.find((item) => item.id === id && !item.cancelled && can(item.propertyId, 'Full Control'))
+    if (!trip || mode !== 'Host' || listingById(trip.propertyId)?.owner !== owner || payoutRecords[id]?.status !== 'Failed' || !payoutDestinations[owner]) return false
+    setPayoutRecords((items) => ({ ...items, [id]: { status: 'Pending' } }))
+    setToast('Payout returned to pending review.')
+    return true
   }
 
   function saveInvite(id: string | undefined, propertyId: string, email: string, chosen: Permission[]) {
@@ -191,7 +218,7 @@ function useTravelerState() {
     if (!listing || listing.status === 'Removed' || !can(id, 'Full Control') || !unitRows(listing.input).some((entry) => entry.id === unit)) return
     const current = sync[id]?.[unit]?.[source]
     const save = (next?: SyncSource) => setSync((previous) => ({ ...previous, [id]: { ...previous[id], [unit]: { ...previous[id]?.[unit], [source]: next } } }))
-    if (action === 'disconnect') { save(); return }
+    if (action === 'disconnect') { save(); setToast('Calendar disconnected. Imported blocks were removed.'); return }
     if (action === 'error') { save({ ...current, error: 'The calendar source did not respond. Existing blocks were kept. Select Sync now to retry.' }); return }
     const incoming = url ?? current?.url
     if (source === 'ical') {
@@ -254,7 +281,9 @@ function useTravelerState() {
     stay = current ?? stay
     if (stay && !current && propertyById(stay.propertyId)?.bookingMode === 'request') return ''
     const ready = (!stay || available(stay, time, undefined, owner)) && (!experience || validExperience(experience, stay))
-    const draft: Draft = { id: key(), owner, stay, experience, requestId, holdUntil: Math.min(time + bookingConfig.holdMinutes * 60000, current?.expires ?? Infinity), status: ready ? 'Ready' : 'Unavailable' }
+    const property = published.find((item) => item.id === stay?.propertyId)
+    const quotedStaySubtotal = stay && property ? staySubtotal(property, stay.selection, stay.start, stay.end) : undefined
+    const draft: Draft = { id: key(), owner, stay, experience, requestId, quotedStaySubtotal, holdUntil: Math.min(time + bookingConfig.holdMinutes * 60000, current?.expires ?? Infinity), status: ready ? 'Ready' : 'Unavailable' }
     setNow(time)
     setDrafts((items) => [...items.map((item): Draft => item.owner === owner && hold(item, time) ? { ...item, status: 'Unavailable' } : item), draft])
     return draft.id
@@ -274,9 +303,9 @@ function useTravelerState() {
   function releaseDraft(id: string) {
     setDrafts((items) => items.map((entry) => entry.id === id && entry.owner === owner ? { ...entry, status: 'Unavailable' } : entry))
   }
-  function pay(id: string, outcome: 'success' | 'failure' | 'taken', currency: Currency) {
+  function pay(id: string, outcome: 'success' | 'failure' | 'taken' | 'pending', currency: Currency) {
     const draft = drafts.find((entry) => entry.id === id && entry.owner === owner)
-    if (!draft || !['Failed', 'Ready'].includes(draft.status) || account?.verification !== 'Verified') return
+    if (!draft || !['Failed', 'Ready', 'Pending'].includes(draft.status) || account?.verification !== 'Verified') return
     const time = Date.now()
     const property = propertyById(draft.stay?.propertyId)
     const activity = experiences.find((item) => item.id === draft.experience?.experienceId)
@@ -287,14 +316,29 @@ function useTravelerState() {
         setTrips((items) => [...items, { ...stay, id: key(), owner: '', total: 0 }])
       }
       releaseDraft(id)
+      if (draft.status === 'Pending' && draft.transactionId) setTransactions((items) => items.map((item) => item.id === draft.transactionId ? { ...item, status: 'Failed' } : item))
       return
     }
     const stayAmount = draft.stay && property ? staySubtotal(property, draft.stay.selection, draft.stay.start, draft.stay.end) : 0
     const activitySubtotal = activity && draft.experience ? activity.usd * draft.experience.guests : 0
     const subtotal = stayAmount + activitySubtotal
     const total = priceTotal(subtotal)
+    if (draft.status === 'Pending' && draft.transactionId) {
+      const previous = transactions.find((item) => item.id === draft.transactionId)
+      if (previous && previous.total !== total) {
+        setTransactions((items) => items.map((item) => item.id === previous.id ? { ...item, status: 'Failed' } : item))
+        setDrafts((items) => items.map((entry) => entry.id === id ? { ...entry, status: 'Ready', transactionId: undefined } : entry))
+        return
+      }
+    }
     const title = [property?.name, activity?.title].filter(Boolean).join(' + ')
-    setTransactions((items) => [{ id: key(), owner, title, status: outcome === 'failure' ? 'Failed' : 'Succeeded', total, currency, at: time }, ...items])
+    const transactionId = draft.status === 'Pending' && draft.transactionId ? draft.transactionId : key()
+    const transaction: Transaction = { id: transactionId, owner, title, status: outcome === 'pending' ? 'Pending' : outcome === 'failure' ? 'Failed' : 'Succeeded', total, currency, at: time, subtotal, fee: total - subtotal, checkoutId: id }
+    setTransactions((items) => [transaction, ...items.filter((item) => item.id !== transactionId)])
+    if (outcome === 'pending') {
+      setDrafts((items) => items.map((entry) => entry.id === id ? { ...entry, status: 'Pending', transactionId } : entry))
+      return
+    }
     if (outcome === 'failure') {
       setDrafts((items) => items.map((entry) => entry.id === id ? { ...entry, status: 'Failed' } : entry))
       notify('Payment failed', 'No booking was confirmed. You can retry while checkout is active.', `/checkout/${id}`)
@@ -314,7 +358,8 @@ function useTravelerState() {
       record('Experience booked', activity?.title ?? choice.experienceId)
     }
     if (request) setRequests((items) => items.map((item) => item.id === request.id ? { ...item, status: 'Booked', bookingId } : item))
-    setDrafts((items) => items.map((entry) => entry.id === id ? { ...entry, status: 'Confirmed', bookingId, experienceBookingId } : entry))
+    setTransactions((items) => items.map((item) => item.id === transactionId ? { ...item, bookingId } : item))
+    setDrafts((items) => items.map((entry) => entry.id === id ? { ...entry, status: 'Confirmed', bookingId, experienceBookingId, transactionId } : entry))
     notify('Payment successful', title, '/workspace/payments')
     notify('Booking confirmed', title, bookingId ? bookingPath(bookingId) : bookingsPath)
   }
@@ -324,6 +369,7 @@ function useTravelerState() {
     const id = key()
     setRequests((items) => [{ ...stay, id, owner, message, status: 'Pending', expires: time + 24 * 3600000 }, ...items])
     notify('Request sent', 'Your host has 24 hours to respond.', `/requests/${id}`)
+    setToast('Booking request sent.')
     return id
   }
   function resolveRequest(id: string, status: 'Approved' | 'Declined' | 'Expired', hostAction = false) {
@@ -344,7 +390,8 @@ function useTravelerState() {
     if (!trip) return
     const refund = refundFor(trip)
     setTrips((items) => items.map((item) => item.id === id ? { ...item, cancelled: true, refund } : item))
-    if (refund) setTransactions((items) => [{ id: key(), owner, title: propertyById(trip.propertyId)?.name ?? 'Stay', status: 'Refunded', total: refund, currency: trip.currency ?? 'USD', at: Date.now() }, ...items])
+    if (refund) setTransactions((items) => [{ id: key(), owner, title: propertyById(trip.propertyId)?.name ?? 'Stay', status: 'Refunded', total: refund, currency: trip.currency ?? 'USD', at: Date.now(), bookingId: id, refundOf: items.find((item) => item.bookingId === id && item.status === 'Succeeded' || item.id === id)?.id }, ...items])
+    setToast(refund ? 'Booking cancelled. Your refund is available in Payments.' : 'Booking cancelled.')
     notify('Booking cancelled', refund ? 'Your refund appears in Payments.' : 'This stay was cancelled outside the full refund window.', bookingPath(id))
   }
   function reportProblem(id: string, text: string) {
@@ -406,12 +453,14 @@ function useTravelerState() {
     syncCalendar, sync: Object.fromEntries(Object.entries(sync).filter(([id]) => can(id, 'Full Control'))),
     incomingInvites, outgoingInvites, saveInvite, revokeInvite, respondToInvite, propertyName: (id: string) => listingById(id)?.input.name || 'Untitled property',
     publicExperiences, experienceById, saveExperience, setExperienceVisibility, experienceBlocks, toggleExperienceDate, hostExperiences: experiences.filter((item) => mode === 'Host' && item.owner === owner),
-    payoutTrips: reservations.filter((trip) => can(trip.propertyId, 'Full Control') && !trip.cancelled && trip.end <= dateKey() && trip.total > 0),
+    payoutTrips: reservations.filter((trip) => can(trip.propertyId, 'Full Control') && !trip.cancelled && trip.total > 0),
+    payoutInfo: (trip: Trip) => payoutSummary(trip, payoutRecords[trip.id]),
+    payoutDestination: payoutDestinations[owner], savePayoutDestination, retryPayout,
     hostTrips: reservations.filter((trip) => can(trip.propertyId, 'Handle Bookings')),
     hostRequests: requests.filter((entry) => can(entry.propertyId, 'Handle Bookings')).map((entry) => liveRequest(entry, now)),
     hostRequestReplies: messages.filter((item) => item.requestId && can(item.propertyId, 'Handle Bookings')), replyToRequest,
     hostMessages, hostUnread, readHostThread, replyToGuest,
-    now, wishlist, toggleSaved, trips: inventory(now), myTrips: reservations.filter((trip) => trip.owner === owner && owner),
+    now, wishlist, toggleSaved, trips: inventory(now), checkAvailability: (stay: StaySelection) => available(stay, Date.now(), undefined, owner), myTrips: reservations.filter((trip) => trip.owner === owner && owner),
     drafts: drafts.filter((item) => item.owner === owner), createDraft, releaseDraft, attachExperience, pay, validExperience,
     requests: requests.filter((item) => item.owner === owner).map((item) => liveRequest(item, now)), sendRequest, resolveRequest,
     activities: activities.filter((item) => item.owner === owner), transactions: transactions.filter((item) => item.owner === owner),
