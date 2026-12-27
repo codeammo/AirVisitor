@@ -142,7 +142,7 @@ function Layout() {
     if (!toast) return
     hotToast.success(toast, {
       duration: 6000,
-      style: { border: '1px solid var(--color-accent)', padding: '16px', color: 'var(--text-strong)', background: '#ffffff' },
+      style: { border: '1px solid var(--color-accent)', padding: '10px 12px', fontSize: '13px', lineHeight: 1.4, borderRadius: '10px', maxWidth: 'min(320px, calc(100vw - 32px))', color: 'var(--text-strong)', background: '#ffffff' },
       iconTheme: { primary: 'var(--color-accent)', secondary: '#ffffff' },
     })
     setToast('')

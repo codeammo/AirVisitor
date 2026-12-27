@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { PageHeading, textLink } from './auth-pages'
 import { useDemo } from './demo-account'
 import SouthernMap, { fullMap, inView } from './southern-map'
@@ -41,7 +41,7 @@ export function SaveStay({ property }: { property: Property }) {
   </Button>
 }
 
-export function ListingCard({ property, usd, params = '', selected = false, type, onHighlight }: { property: Property; usd: number; params?: string; selected?: boolean; type?: string; onHighlight?: (highlight: boolean) => void }) {
+export function ListingCard({ property, usd, params = '', selected = false, type, onHighlight, hoverSave = false }: { property: Property; usd: number; params?: string; selected?: boolean; type?: string; onHighlight?: (highlight: boolean) => void; hoverSave?: boolean }) {
   const { currency } = useDemo()
   const { reviews } = useTraveler()
   const href = `/stays/${property.id}${params ? `?${params}` : ''}`
@@ -52,7 +52,7 @@ export function ListingCard({ property, usd, params = '', selected = false, type
   return <article className="group relative min-w-0" onMouseEnter={() => onHighlight?.(true)} onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) onHighlight?.(false) }} onFocus={() => onHighlight?.(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onHighlight?.(false) }}>
     <div className={`relative rounded-2xl bg-icon ${selected ? 'ring-2 ring-accent ring-offset-2' : ''}`}>
       <Link to={href} aria-label={`View ${property.name}`} className="block rounded-2xl"><StayPhoto key={property.photos[current].src} photo={property.photos[current]} className="aspect-square rounded-2xl" /></Link>
-      <div className="absolute top-2 right-2"><SaveStay property={property} /></div>
+      <div className={`absolute top-2 right-2 ${hoverSave ? '[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100' : ''}`}><SaveStay property={property} /></div>
       {count > 1 && <>
         {([-1, 1] as const).map((step) => <button key={step} type="button" aria-label={`${step < 0 ? 'Previous' : 'Next'} photo of ${property.name}`} className={`absolute top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-ink focus-visible:bg-white [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 ${step < 0 ? 'left-1' : 'right-1'}`} onClick={() => change(step)}><span className="grid size-8 place-items-center rounded-full bg-white shadow-sm"><Icon name="chevron" className={`size-4 ${step < 0 ? 'rotate-90' : '-rotate-90'}`} /></span></button>)}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center"><div className="flex items-center gap-1.5 rounded-full bg-ink/75 px-2 py-1.5">{property.photos.map((photo, i) => <span key={photo.src} className={`size-1.5 rounded-full ${current === i ? 'bg-white' : 'bg-white/55'}`} />)}</div></div>
@@ -98,6 +98,7 @@ function labelMatch(property: Property, query: string) {
 
 export function Discover({ map = false, saved = false }: { map?: boolean; saved?: boolean }) {
   const demo = useDemo()
+  const { pathname } = useLocation()
   const { trips, wishlist, published: properties } = useTraveler()
   const [params, setParams] = useSearchParams()
   const [camera, setCamera] = useState(fullMap)
@@ -200,7 +201,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
 
   const results = outside ? <EmptyState title="We're only in the Southern Province for now">Try a destination in Galle, Matara, or Hambantota. <button type="button" onClick={reset} className={`${textLink} cursor-pointer underline`}>Clear search</button></EmptyState>
     : visible.length ? <div className={`grid gap-x-5 gap-y-8 ${map ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
-      {visible.map(({ property, usd }) => <ListingCard key={property.id} property={property} usd={usd} params={params.toString()} selected={map && (highlight || pin) === property.id} type={type} onHighlight={map ? (active) => setHighlight((previous) => active ? property.id : previous === property.id ? '' : previous) : undefined} />)}
+      {visible.map(({ property, usd }) => <ListingCard key={property.id} property={property} usd={usd} params={params.toString()} hoverSave={pathname === '/workspace/stays' && !map && !saved} selected={map && (highlight || pin) === property.id} type={type} onHighlight={map ? (active) => setHighlight((previous) => active ? property.id : previous === property.id ? '' : previous) : undefined} />)}
     </div> : <EmptyState title={saved ? 'Your wishlist is empty' : 'No stays match this search'}>{saved ? 'Tap the heart on any stay to save it here.' : 'Try different dates, filters, or a wider map view.'}</EmptyState>
 
   return <main className={map ? 'mx-auto w-full max-w-[1600px] flex-1 px-5 pt-3 pb-6 sm:px-9 lg:px-12' : 'mx-auto w-full max-w-[1600px] flex-1 px-5 pt-3 pb-10 sm:px-9 lg:px-12'}>
