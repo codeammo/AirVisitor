@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
+import { ExperienceActions } from './experience-actions'
 import { dateKey, dateLabel, districts, money } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, formValue, MessageTime, panel, primaryLink, sectionTitle, TextArea, timestamp, TravelerPage } from './traveler-shell'
@@ -167,7 +168,7 @@ export function ExperiencesPage() {
   </TravelerPage>
 }
 
-export function ExperienceDetail() {
+export function ExperienceDetail({ hostPreview = false }: { hostPreview?: boolean }) {
   const { id } = useParams()
   const [params] = useSearchParams()
   const traveler = useTraveler()
@@ -177,25 +178,30 @@ export function ExperienceDetail() {
   const [error, setError] = useState('')
   const upcoming = traveler.myTrips.filter((trip) => !trip.cancelled && trip.end > dateKey())
   const trip = upcoming.find((entry) => entry.id === linked)
-  const item = traveler.publicExperiences.find((entry) => entry.id === id)
-  if (!item) return <TravelerPage title="Experience unavailable" description="This experience isn’t accepting new bookings. Existing reservations are still in My bookings."><Link to="/workspace/experiences" className={linkButton}>Browse experiences</Link></TravelerPage>
+  const item = (hostPreview ? traveler.hostExperiences : traveler.publicExperiences).find((entry) => entry.id === id)
+  if (!item) return hostPreview
+    ? <TravelerPage title="Experience unavailable" description="This experience isn’t available in your workspace."><Link to="/workspace/host-experiences" className={linkButton}>Back to experiences</Link></TravelerPage>
+    : <TravelerPage title="Experience unavailable" description="This experience isn’t accepting new bookings. Existing reservations are still in My bookings."><Link to="/workspace/experiences" className={linkButton}>Browse experiences</Link></TravelerPage>
   const min = trip && trip.start > dateKey() ? trip.start : dateKey()
-  return <TravelerPage title={item.title} description={`${item.town}, ${item.district} · ${item.duration} · Hosted by ${item.host}`} eyebrow={`${item.kind} · Southern Province`} back={{ to: `/workspace/experiences${params.get('stay') ? `?stay=${params.get('stay')}` : ''}`, label: 'Back to experiences' }}>
+  return <TravelerPage title={item.title || 'Untitled experience'} description={`${item.town}, ${item.district} · ${item.duration} · Hosted by ${item.host}`} eyebrow={`${item.kind} · Southern Province`} headerActions={hostPreview ? <ExperienceActions item={item} detail /> : undefined} back={{ to: hostPreview ? '/workspace/host-experiences' : `/workspace/experiences${params.get('stay') ? `?stay=${params.get('stay')}` : ''}`, label: 'Back to experiences' }}>
     <div className="grid items-start gap-5 md:grid-cols-[1.25fr_1fr]">
       <article className="overflow-hidden rounded-2xl border border-line shadow-sm"><StayPhoto key={item.id} photo={item.photo} className="aspect-[1.4] object-[center_45%]" /><div className="space-y-3 p-5"><h2 className={sectionTitle}>What you’ll do</h2><p className={detailText}>{item.description}</p><p className={detailText}>Small groups · Up to {item.max} participants</p></div></article>
       <form className={`${panel} space-y-4`} onSubmit={(event) => {
         event.preventDefault()
+        if (hostPreview) return
         const data = new FormData(event.currentTarget)
         const choice = { experienceId: item.id, day: formValue(data, 'day'), guests: Number(formValue(data, 'guests')), tripId: trip?.id }
         if (!traveler.validExperience(choice)) return setError('Choose a valid date and group size. For a linked stay, the experience must fall within your booking dates.')
         const checkout = traveler.createDraft(undefined, choice)
         if (checkout) navigate(`/checkout/${checkout}`)
       }}>
+        <fieldset disabled={hostPreview} className="space-y-4"><legend className="sr-only">Experience booking</legend>
         <h2 className={sectionTitle}>Book this experience</h2><p className={detailText}><strong className="text-lg text-ink">{money(item.usd, currency)}</strong> / person</p>
         <Field id="experience-stay" label="Booking type"><select id="experience-stay" className={`${selectStyle} w-full`} value={trip?.id ?? ''} onChange={(event) => { setLinked(event.target.value); setError('') }}><option value="">Book on its own</option>{upcoming.map((entry) => <option key={entry.id} value={entry.id}>Add to {traveler.propertyById(entry.propertyId)?.name} · {dateLabel(entry.start)}</option>)}</select></Field>
         <Field id="experience-date" label="Date"><Input key={trip?.id ?? 'standalone'} id="experience-date" name="day" type="date" min={min} max={trip?.end} defaultValue={min} required /></Field>
         <Field id="experience-guests" label="Participants"><Input id="experience-guests" name="guests" type="number" min={1} max={Math.min(item.max, trip?.guests ?? Infinity)} defaultValue={1} required /></Field>
         {error && <ErrorState>{error}</ErrorState>}<Button type="submit" className="w-full">Continue to checkout <Icon name="arrow" className="size-4" /></Button>
+        </fieldset>
       </form>
     </div>
   </TravelerPage>

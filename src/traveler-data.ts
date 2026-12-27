@@ -2,12 +2,15 @@ export const districts = ['Galle', 'Matara', 'Hambantota'] as const
 export const listingTypes = ['Entire Property', 'Private Room', 'Shared Room'] as const
 export type ListingType = (typeof listingTypes)[number]
 export type Photo = { src: string; alt: string }
+export const photoCategories = ['Bedroom', 'Kitchen', 'Bathroom', 'Living room', 'Garden', 'Pool', 'Balcony', 'Other'] as const
+export type PhotoCategory = (typeof photoCategories)[number]
+export type PhotoSpace = { id: string; category: PhotoCategory; name: string; photos: Photo[] }
 export type CalendarDay = { manual?: boolean; external?: boolean; usd?: number }
 export type CalendarRules = Record<string, Record<string, CalendarDay>>
 export type Room = { id: string; name: string; type: 'Private Room' | 'Shared Room'; guests: number; usd: number }
 export type Property = {
   id: string; name: string; town: string; district: (typeof districts)[number]; x: number; y: number
-  photos: Photo[]; host: string; rating: string; description: string; amenities: string[]
+  photos: Photo[]; photoSpaces?: PhotoSpace[]; host: string; rating: string; description: string; amenities: string[]
   whole?: { guests: number; usd: number }; rooms: Room[]
   reviews: { name: string; rating: string; text: string }[]
   bookingMode?: 'request'; refundDays?: number
@@ -23,6 +26,15 @@ export const properties: Property[] = [
   {
     id: 'dalawella', name: 'Dalawella Coast House', town: 'Unawatuna', district: 'Galle', x: 155, y: 336,
     photos: [villa, bedroom, coast], host: 'Maya', rating: '4.96',
+    photoSpaces: [
+      { id: 'dalawella-bedroom', category: 'Bedroom', name: 'Bedroom', photos: [
+        { src: '/stays/dalawella-bedroom-1.webp', alt: 'Bedroom with a upholstered headboard and bedside lamps' },
+        { src: '/stays/dalawella-bedroom-2.webp', alt: 'Close-up of the bedroom headboard and bedside lamp' },
+      ] },
+      { id: 'dalawella-garden', category: 'Garden', name: 'Garden', photos: [
+        { src: '/stays/dalawella-garden.webp', alt: 'A hammock in the leafy garden' },
+      ] },
+    ],
     description: 'A whitewashed hideaway just inland from Dalawella Beach. Spend the morning by the pool, walk down to the reef at low tide, and come back for a slow dinner on the veranda. Rent the entire house for your group or book individual rooms.',
     amenities: ['Pool', 'Wi-Fi', 'Kitchen', 'Air conditioning', 'Free parking', 'Beach access'],
     whole: { guests: 6, usd: 220 },

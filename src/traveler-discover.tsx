@@ -10,9 +10,16 @@ import { Button, EmptyState, Field, Icon, Input, selectStyle } from './ui'
 export const travelerWidth = 'mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-9 lg:px-12'
 export const linkButton = `${textLink} justify-center gap-2 rounded-xl border border-line bg-white px-4 no-underline hover:bg-icon hover:no-underline`
 
-export function StayPhoto({ photo, className = '' }: { photo: Photo; className?: string }) {
+type StayPhotoProps = { photo: Photo; className?: string; priority?: boolean }
+
+export function StayPhoto(props: StayPhotoProps) {
+  return <PhotoImage key={props.photo.src} {...props} />
+}
+
+function PhotoImage({ photo, className = '', priority = false }: StayPhotoProps) {
   const [failed, setFailed] = useState(false)
-  return failed ? <div className={`grid place-items-center bg-icon px-3 text-center text-sm font-bold text-muted ${className}`}><span>Photo unavailable</span></div> : <img src={photo.src} alt={photo.alt} onError={() => setFailed(true)} className={`block w-full object-cover ${className}`} />
+  const [loaded, setLoaded] = useState(false)
+  return failed ? <div className={`grid place-items-center bg-icon px-3 text-center text-sm font-bold text-muted ${className}`}><span>Photo unavailable</span></div> : <img src={photo.src} alt={photo.alt} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} className={`stay-photo ${loaded ? 'stay-photo-loaded' : ''} block w-full object-cover ${className}`} />
 }
 
 export function TravelIcon({ name, filled = false, className = 'size-5' }: { name: 'heart' | 'star' | 'map' | 'grid' | 'calendar'; filled?: boolean; className?: string }) {

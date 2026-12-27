@@ -340,3 +340,179 @@ h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
 #main-content:focus {
   outline: none;
 }
+
+.booking-card {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent) transparent;
+}
+
+@supports not (scrollbar-width: thin) {
+  .booking-card::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .booking-card::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .booking-card::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+}
+
+/* Short, consistent transitions keep navigation and controls responsive. */
+html {
+  scroll-behavior: smooth;
+}
+
+:where(button, a, summary) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+#main-content main {
+  animation: content-appear 180ms ease-out;
+}
+
+dialog[open] {
+  animation: dialog-appear 180ms ease-out;
+}
+
+.stay-photo {
+  background-color: var(--color-icon);
+}
+
+.stay-photo-loaded {
+  animation: photo-appear 220ms ease-out;
+}
+
+@keyframes content-appear {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@keyframes dialog-appear {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes photo-appear {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: #151515;
+  color: white;
+  overflow: hidden;
+  animation: content-appear 180ms ease-out !important;
+}
+
+.photo-viewer::backdrop { background: #151515; }
+
+.photo-viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.photo-viewer-stage {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 64px clamp(12px, 3vw, 48px) 24px;
+}
+
+.photo-viewer-image {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.photo-viewer :is(.photo-viewer-close, .photo-viewer-prev, .photo-viewer-next) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  background: #ffffff18;
+  cursor: pointer;
+}
+
+.photo-viewer :is(.photo-viewer-close, .photo-viewer-prev, .photo-viewer-next):hover { background: #ffffff30; }
+.photo-viewer :is(.photo-viewer-close, .photo-viewer-prev, .photo-viewer-next):focus-visible { outline-color: white; }
+.photo-viewer-close { position: absolute; top: 12px; right: 16px; }
+.photo-viewer-prev { grid-column: 1; grid-row: 1; }
+.photo-viewer-next { grid-column: 3; grid-row: 1; }
+
+.photo-viewer-thumbnails {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff45 transparent;
+}
+
+.photo-viewer .photo-viewer-thumbnail {
+  flex: 0 0 76px;
+  height: 54px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.photo-viewer-thumbnail img {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.photo-viewer .photo-viewer-thumbnail[aria-current='true'] {
+  border-color: var(--color-accent);
+  opacity: 1;
+}
+
+.photo-viewer .photo-viewer-thumbnail:is(:hover, :focus-visible) { opacity: 1; }
+
+@media (max-width: 639px) {
+  .photo-viewer-stage { grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 4px; padding-inline: 4px; }
+  .photo-viewer :is(.photo-viewer-prev, .photo-viewer-next) { width: 36px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -18,6 +18,7 @@ import { Icon, LoadingState } from './ui'
 import BrandMark from './brand-mark'
 import Verification from './verification'
 import ErrorPage, { type ErrorStatus } from './error-page'
+import { scrollToElement } from './motion'
 
 const seasons = ['Winter', 'Spring', 'Summer', 'Autumn'] as const
 const districts = ['Galle', 'Matara', 'Hambantota']
@@ -25,6 +26,7 @@ type Season = Lowercase<(typeof seasons)[number]>
 const ListingWizard = lazy(() => import('./listing-wizard'))
 const ExperienceWizard = lazy(() => import('./experience-wizard'))
 const PropertyPage = lazy(() => import('./property-page'))
+const HostPropertyPage = lazy(() => import('./property-page').then((module) => ({ default: module.HostPropertyPage })))
 
 function currentSeason(): Season {
   const month = new Date().getMonth()
@@ -65,12 +67,32 @@ function ConnectionNotice() {
   </div>
 }
 
+function HomeEntry() {
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoading(false), 650)
+    return () => window.clearTimeout(timer)
+  }, [])
+  useEffect(() => {
+    if (loading) return
+    const heading = document.querySelector<HTMLElement>('#main-content h1')
+    if (heading) {
+      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      document.title = `Air Visitor — ${heading.textContent}`
+    }
+  }, [loading])
+  return loading ? <main className="grid min-h-[55dvh] place-items-center px-5 py-10">
+    <LoadingState>Loading your home…</LoadingState>
+  </main> : <Outlet />
+}
+
 function RouteContent() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, state, key } = useLocation()
   useEffect(() => {
     const anchor = hash && document.getElementById(hash.slice(1))
-    if (anchor) { anchor.scrollIntoView(); return }
-    window.scrollTo(0, 0)
+    if (anchor) { scrollToElement(anchor); return }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     const heading = document.querySelector<HTMLElement>('main h1')
     if (heading) {
       if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
@@ -78,6 +100,7 @@ function RouteContent() {
       document.title = `Air Visitor — ${heading.textContent}`
     }
   }, [pathname, hash])
+  if (pathname === '/workspace/stays' && (state as { showHomeLoader?: boolean } | null)?.showHomeLoader) return <HomeEntry key={key} />
   return <Outlet />
 }
 
@@ -219,8 +242,10 @@ const router = createBrowserRouter([
       { path: 'workspace/payouts/:id', Component: PayoutDetail },
       { path: 'workspace/listings/new', Component: ListingWizard },
       { path: 'workspace/listings/:id/edit', Component: ListingWizard },
+      { path: 'workspace/listings/:id/view', Component: HostPropertyPage },
       { path: 'workspace/experiences/new', Component: ExperienceWizard },
       { path: 'workspace/experiences/:id/edit', Component: ExperienceWizard },
+      { path: 'workspace/experiences/:id/view', element: <ExperienceDetail hostPreview /> },
       { path: 'workspace/experiences/:id/calendar', Component: ExperienceCalendar },
       { path: 'search', element: <TravelerGate><Discover map /></TravelerGate> },
       { path: 'stays/:id', element: <TravelerGate><PropertyPage /></TravelerGate> },

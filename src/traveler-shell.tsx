@@ -17,10 +17,10 @@ export function MessageTime({ value, outgoing = false }: { value: number; outgoi
 }
 export const formValue = (form: FormData, name: string) => String(form.get(name) ?? '').trim()
 
-export function TravelerPage({ title, description, eyebrow = 'Traveler workspace', back, children }: { title: string; description: string; eyebrow?: string; back?: { to: string; label: string }; children?: ReactNode }) {
+export function TravelerPage({ title, description, eyebrow = 'Traveler workspace', back, headerActions, children }: { title: string; description: string; eyebrow?: string; back?: { to: string; label: string }; headerActions?: ReactNode; children?: ReactNode }) {
   return <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6 sm:px-9 lg:px-12 lg:py-10">
     {back && <Link className={`${textLink} mb-3 gap-2`} to={back.to}><Icon name="back" className="size-4" /> {back.label}</Link>}
-    <PageHeading title={title} eyebrow={eyebrow}>{description}</PageHeading>
+    <div className="flex flex-wrap items-start justify-between gap-x-4"><PageHeading title={title} eyebrow={eyebrow}>{description}</PageHeading>{headerActions}</div>
     {children}
   </main>
 }

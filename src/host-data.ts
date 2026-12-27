@@ -64,12 +64,13 @@ export function listingIssues(input: ListingInput) {
   else if (nearestDistrict(input.x, input.y) !== input.district) add(0, 2, 'Move the map pin to the selected district.')
   if (!input.photos.length) add(1, 0, 'Add at least one property photo.')
   if (input.photos.length > 6 || input.photos.some((photo) => !photo.src)) add(1, 0, 'Keep up to six valid property photos.')
-  if (!input.houseRules?.trim()) add(2, 1, 'Enter your house rules.')
-  if (!input.whole && !input.rooms.length) add(3, 0, 'Offer the full property or at least one room.')
-  if (input.whole && (!capacity(input.whole.guests) || !rate(input.whole.usd))) add(3, 0, 'Enter a guest limit from 1 to 30 and a nightly rate above zero for the full property.')
-  if (input.rooms.some((room) => !room.name.trim() || !capacity(room.guests) || !rate(room.usd))) add(3, 1, 'Each room needs a name, a guest limit from 1 to 30, and a valid nightly rate.')
-  if (input.availableFrom && (!/^\d{4}-\d{2}-\d{2}$/.test(input.availableFrom) || !Number.isFinite(Date.parse(`${input.availableFrom}T00:00:00Z`)))) add(4, 0, 'Enter a valid first available date.')
-  if ((input.refundDays !== undefined && ![1, 2, 3, 5, 7, 14, 30].includes(input.refundDays)) || (input.lateRefund !== undefined && ![0, 25, 50].includes(input.lateRefund))) add(4, 1, 'Choose a valid refund policy.')
+  if (input.photoSpaces?.some((space) => !space.name.trim() || !space.photos.length || space.photos.length > 6 || space.photos.some((photo) => !photo.src))) add(2, 0, 'Give each added space a name and one to six photos, or remove the empty space.')
+  if (!input.houseRules?.trim()) add(3, 1, 'Enter your house rules.')
+  if (!input.whole && !input.rooms.length) add(4, 0, 'Offer the full property or at least one room.')
+  if (input.whole && (!capacity(input.whole.guests) || !rate(input.whole.usd))) add(4, 0, 'Enter a guest limit from 1 to 30 and a nightly rate above zero for the full property.')
+  if (input.rooms.some((room) => !room.name.trim() || !capacity(room.guests) || !rate(room.usd))) add(4, 1, 'Each room needs a name, a guest limit from 1 to 30, and a valid nightly rate.')
+  if (input.availableFrom && (!/^\d{4}-\d{2}-\d{2}$/.test(input.availableFrom) || !Number.isFinite(Date.parse(`${input.availableFrom}T00:00:00Z`)))) add(5, 0, 'Enter a valid first available date.')
+  if ((input.refundDays !== undefined && ![1, 2, 3, 5, 7, 14, 30].includes(input.refundDays)) || (input.lateRefund !== undefined && ![0, 25, 50].includes(input.lateRefund))) add(5, 1, 'Choose a valid refund policy.')
   return issues
 }
 

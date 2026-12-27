@@ -7,7 +7,7 @@ import { Button, EmptyState, Field, Icon, Input, Modal, Note } from './ui'
 
 const iconAction = 'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm hover:bg-white'
 
-export function ExperienceActions({ item }: { item: ManagedExperience }) {
+export function ExperienceActions({ item, detail = false }: { item: ManagedExperience; detail?: boolean }) {
   const traveler = useTraveler()
   const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
@@ -23,7 +23,7 @@ export function ExperienceActions({ item }: { item: ManagedExperience }) {
     <div className="flex items-center gap-1.5 text-ink">
       <Link to={`/workspace/experiences/${item.id}/edit`} aria-label="Edit experience" title="Edit experience" className={`${iconAction} listing-flow-action listing-edit-action border-accent bg-accent`}><Icon name="pencil" /></Link>
       <Link to={`/workspace/experiences/${item.id}/calendar`} aria-label="Experience calendar" title="Calendar" className={iconAction}><Icon name="calendar" /></Link>
-      {item.status === 'Published' ? <Link to={`/experiences/${item.id}`} aria-label="View live experience" title="View live experience" className={iconAction}><Icon name="eye" /></Link> : <button type="button" aria-label="View live experience" title="Available after publishing" disabled className={`${iconAction} cursor-not-allowed opacity-40`}><Icon name="eye" /></button>}
+      {!detail && <Link to={`/workspace/experiences/${item.id}/view`} aria-label="View experience" title="View experience" className={iconAction}><Icon name="eye" /></Link>}
       <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>
         <button ref={trigger} type="button" aria-label="Experience options" title="Experience options" aria-expanded={open} className={iconAction} onClick={() => setOpen(!open)}><Icon name="info" /></button>
         {open && <div className="absolute top-full right-0 z-20 mt-2 w-36 rounded-xl border border-line bg-white p-1 shadow-lg">

@@ -12,8 +12,8 @@ import { Button, EmptyState, ErrorState, Field, Icon, Modal, Note, StatusBadge }
 
 const iconAction = 'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm hover:bg-white'
 
-function ListingActions({ listing, canEdit, canCalendar, shared, onView, onRemove, onVisibility }: {
-  listing: HostListing; canEdit: boolean; canCalendar: boolean; shared: boolean; onView: () => void; onRemove: () => void; onVisibility: (visible: boolean) => void
+function ListingActions({ listing, canEdit, canCalendar, detail = false, onRemove, onVisibility }: {
+  listing: HostListing; canEdit: boolean; canCalendar: boolean; detail?: boolean; onRemove: () => void; onVisibility: (visible: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -28,7 +28,7 @@ function ListingActions({ listing, canEdit, canCalendar, shared, onView, onRemov
   return <div className="flex items-center gap-1.5 text-ink">
     {canEdit && <Link to={editListingPath(listing.id)} aria-label="Edit listing" title="Edit listing" className={`${iconAction} listing-flow-action listing-edit-action border-accent bg-accent`}><Icon name="pencil" /></Link>}
     {canCalendar && listing.status !== 'Removed' && units.length > 0 ? <Link to={calendarPath(listing.id)} aria-label="Calendar" title="Calendar" className={iconAction}><Icon name="calendar" /></Link> : <button type="button" aria-label="Calendar" title="Add a booking option to manage dates" disabled className={`${iconAction} cursor-not-allowed opacity-40`}><Icon name="calendar" /></button>}
-    {!shared && listing.status === 'Published' ? <Link to={`/stays/${listing.id}`} onClick={onView} aria-label="View live listing" title="View live listing" className={iconAction}><Icon name="eye" /></Link> : <button type="button" aria-label="View live listing" title="Available after publishing" disabled className={`${iconAction} cursor-not-allowed opacity-40`}><Icon name="eye" /></button>}
+    {!detail && <Link to={`/workspace/listings/${listing.id}/view`} aria-label="View listing" title="View listing" className={iconAction}><Icon name="eye" /></Link>}
     {canEdit && listing.status !== 'Removed' ? <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus() } }}>
       <button ref={trigger} type="button" aria-label="Listing options" title="Listing options" aria-expanded={open} className={iconAction} onClick={() => setOpen(!open)}><Icon name="info" /></button>
       {open && <div className="absolute top-full right-0 z-20 mt-2 w-36 rounded-xl border border-line bg-white p-1 shadow-lg" aria-label="Listing options">
@@ -40,8 +40,17 @@ function ListingActions({ listing, canEdit, canCalendar, shared, onView, onRemov
   </div>
 }
 
+export function HostListingControls({ listing }: { listing: HostListing }) {
+  const { can, removeListing, setListingVisibility } = useTraveler()
+  const [removing, setRemoving] = useState(false)
+  return <>
+    <ListingActions listing={listing} canEdit={can(listing.id, 'Full Control')} canCalendar={can(listing.id, 'Block Calendar')} detail onRemove={() => setRemoving(true)} onVisibility={(visible) => setListingVisibility(listing.id, visible)} />
+    {removing && <Modal title="Remove this listing?" onClose={() => setRemoving(false)}><div className="space-y-4"><Note>It will be removed from search. Existing reservations remain in place.</Note><div className={actions}><Button variant="secondary" onClick={() => setRemoving(false)}>Keep listing</Button><Button onClick={() => { removeListing(listing.id); setRemoving(false) }}>Remove listing</Button></div></div></Modal>}
+  </>
+}
+
 export function HostListings() {
-  const { mode, setMode, currency } = useDemo()
+  const { mode, currency } = useDemo()
   const { managed, can, removeListing, setListingVisibility, reviews, propertyById } = useTraveler()
   const [filter, setFilter] = useState('All')
   const [removing, setRemoving] = useState<HostListing | null>(null)
@@ -58,11 +67,11 @@ export function HostListings() {
       const nightlyRate = rates.length ? Math.min(...rates) : 0
       const listingType = listing.input.whole ? listing.input.rooms.length ? 'Entire property or private rooms' : 'Entire property' : 'Private or shared room'
       return <article key={listing.id} className="group relative min-w-0">
-        <div className="relative rounded-2xl bg-icon">{listing.input.photos[0] ? <StayPhoto key={listing.input.photos[0].src} photo={listing.input.photos[0]} className="aspect-square rounded-2xl" /> : <div className="grid aspect-square place-items-center rounded-2xl bg-icon text-sm font-medium text-muted">No cover photo yet</div>}<div className="absolute top-2 left-2"><StatusBadge status={listing.status} /></div><div className="absolute top-2 right-2"><ListingActions listing={listing} canEdit={can(listing.id, 'Full Control')} canCalendar={can(listing.id, 'Block Calendar')} shared={shared}
-            onView={() => setMode('Traveler')} onRemove={() => setRemoving(listing)} onVisibility={(visible) => setListingVisibility(listing.id, visible)} /></div></div>
+        <div className="relative rounded-2xl bg-icon"><Link to={`/workspace/listings/${listing.id}/view`} aria-label={`View ${listing.input.name || 'listing'}`} className="block rounded-2xl">{listing.input.photos[0] ? <StayPhoto key={listing.input.photos[0].src} photo={listing.input.photos[0]} className="aspect-square rounded-2xl" /> : <div className="grid aspect-square place-items-center rounded-2xl bg-icon text-sm font-medium text-muted">No cover photo yet</div>}</Link><div className="absolute top-2 left-2"><StatusBadge status={listing.status} /></div><div className="absolute top-2 right-2"><ListingActions listing={listing} canEdit={can(listing.id, 'Full Control')} canCalendar={can(listing.id, 'Block Calendar')}
+            onRemove={() => setRemoving(listing)} onVisibility={(visible) => setListingVisibility(listing.id, visible)} /></div></div>
         <div className="pt-3">
           <div className="flex items-start justify-between gap-2 text-sm font-bold"><span className="min-w-0">{listing.input.town || listing.input.district ? [listing.input.town, listing.input.district].filter(Boolean).join(', ') : 'Location not set'}</span><span className="inline-flex shrink-0 items-center gap-1"><TravelIcon name="star" filled className="size-3.5" />{property ? propertyRating(property, reviews) : '—'}</span></div>
-          {listing.status === 'Published' && !shared ? <Link className="mt-0.5 flex min-h-5 flex-col justify-center text-sm leading-snug text-muted underline-offset-4 hover:underline" to={`/stays/${listing.id}`} onClick={() => setMode('Traveler')}>{listing.input.name || 'Untitled listing'}</Link> : <p className="mt-0.5 text-sm leading-snug text-muted">{listing.input.name || 'Untitled listing'}</p>}
+          <Link className="mt-0.5 inline-flex text-sm leading-snug text-muted underline-offset-4 hover:underline" to={`/workspace/listings/${listing.id}/view`}>{listing.input.name || 'Untitled listing'}</Link>
           <p className="text-sm leading-snug text-muted">{listingType}</p>
           {nightlyRate > 0 && <p className="mt-1.5 text-sm"><strong>{money(nightlyRate, currency)}</strong> <span className="text-muted">/ night</span></p>}
         </div>

@@ -38,8 +38,9 @@ export function Login() {
       return
     }
     const requested = (location.state as { returnTo?: string } | null)?.returnTo
-    const returnTo = requested && /^\/(?!\/|\\)/.test(requested) && !/^\/(login|session-expired|account-unavailable)(?:[/?#]|$)/.test(requested) ? requested : '/workspace'
-    navigate(account.verification === 'Verified' ? returnTo : '/verify', { replace: true })
+    const returnTo = requested && /^\/(?!\/|\\)/.test(requested) && !/^\/(login|session-expired|account-unavailable)(?:[/?#]|$)/.test(requested) ? requested : role === 'Traveler' ? '/workspace/stays' : '/workspace'
+    const showHomeLoader = account.verification === 'Verified' && role === 'Traveler' && /^\/workspace\/stays(?:[?#]|$)/.test(returnTo)
+    navigate(account.verification === 'Verified' ? returnTo : '/verify', { replace: true, state: showHomeLoader ? { showHomeLoader: true } : undefined })
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {

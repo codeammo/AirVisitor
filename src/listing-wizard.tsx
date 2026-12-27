@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
 import { emptyListing, listingIssues, mapAnchors, propertyTypes, unitRows, type HostListing, type ListingInput } from './host-data'
 import ListingPropertyIcon from './listing-property-icon'
 import { NoPermission } from './host-management'
+import { PhotoSpaceEditor } from './photo-space-editor'
+import { PhotoTile } from './photo-tile'
 import SouthernMap, { fullMap } from './southern-map'
-import { dateKey, dateLabel, districts, money, refundRule, type Room } from './traveler-data'
+import { dateKey, dateLabel, districts, money, refundRule, type Room, type PhotoCategory, type PhotoSpace } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, sectionTitle, TextArea, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
 import { Button, ErrorState, Field, Icon, Input, Modal, Note, selectStyle } from './ui'
 
-const steps = ['Property details', 'Photos', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
+const steps = ['Property details', 'Photos', 'Rooms and spaces', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
 const sections = [
   ['Property type', 'Listing details', 'Location'],
   ['Photos'],
+  ['Rooms and spaces'],
   ['Amenities', 'House rules'],
   ['Full property', 'Rooms'],
   ['Availability', 'Refund policy'],
@@ -27,6 +30,7 @@ const prompts = [
     ['Where is your property?', 'Choose a district and click the map to mark the approximate location.'],
   ],
   [['Show guests your property', 'Add photos of the rooms, exterior, and details that make your stay unique.']],
+  [['Add rooms and spaces', 'Optionally group photos by room or space to give guests a closer look.']],
   [
     ['What amenities are available?', 'Select everything guests can use during their stay.'],
     ['Set your house rules', 'Share the essentials guests should know before booking.'],
@@ -82,6 +86,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
   const { mode, currency } = useDemo()
   const back = mode === 'Co-host' ? { to: '/workspace/properties', label: 'Back to shared properties' } : listingBack
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [input, setInput] = useState(() => existing?.working ?? existing?.input ?? emptyListing())
   const initial = useRef(JSON.stringify(input))
   const leaving = useRef(false)
@@ -89,7 +94,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
   const [attempted, setAttempted] = useState(false)
   const issues = listingIssues(input)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(() => existing && searchParams.get('section') === 'spaces' ? 2 : existing && searchParams.get('section') === 'photos' ? 1 : 0)
   const [substep, setSubstep] = useState(0)
   const [error, setError] = useState('')
   const [photoError, setPhotoError] = useState('')
@@ -118,7 +123,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
   function save(publish: boolean) {
     if (publish) {
       setAttempted(true)
-      if (issues.length) { go(5, 1); return }
+      if (issues.length) { go(6, 1); return }
     }
     const issue = traveler.saveListing(existing?.id, input, publish)
     if (issue) { setError(issue); return }
@@ -137,6 +142,30 @@ function Wizard({ existing }: { existing?: HostListing }) {
   }
   function editRoom(id: string, partial: Partial<Room>) {
     change({ rooms: input.rooms.map((room) => room.id === id ? { ...room, ...partial } : room) })
+  }
+  function addSpace(category: PhotoCategory) {
+    const spaces = input.photoSpaces ?? []
+    let number = 1
+    while (spaces.some((space) => space.name === `${category} ${number}`)) number++
+    change({ photoSpaces: [...spaces, { id: crypto.randomUUID(), category, name: `${category} ${number}`, photos: [] }] })
+  }
+  function editSpace(id: string, partial: Partial<PhotoSpace>) {
+    setInput((current) => ({ ...current, photoSpaces: (current.photoSpaces ?? []).map((space) => space.id === id ? { ...space, ...partial } : space) }))
+    setError('')
+  }
+  async function uploadSpace(id: string, files: File[]): Promise<string> {
+    const space = input.photoSpaces?.find((item) => item.id === id)
+    if (!space) return 'Space not found.'
+    if (space.photos.length + files.length > photoLimit) return `You can add up to ${photoLimit} photos per space.`
+    if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024)) return 'Choose JPEG, PNG, or WebP images under 3 MB each.'
+    setReading(true)
+    try {
+      const added = await Promise.all(files.map(async (file) => ({ src: await safeRead(file), alt: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') || 'Space photo' })))
+      setInput((current) => ({ ...current, photoSpaces: (current.photoSpaces ?? []).map((item) => item.id === id ? { ...item, photos: [...item.photos, ...added].slice(0, photoLimit) } : item) }))
+      setError('')
+      return ''
+    } catch { return 'The photos couldn’t be read. Try again.' }
+    finally { setReading(false) }
   }
   async function upload(files: FileList | File[] | null) {
     if (!files?.length) return
@@ -193,19 +222,20 @@ function Wizard({ existing }: { existing?: HostListing }) {
           </label>
           <p className="wizard-hint">{input.photos.length}/{photoLimit} photos · The first photo is the cover.</p>
           {reading && <p role="status" className={detailText}>Reading photos…</p>}{photoError && <ErrorState>{photoError}</ErrorState>}
-          {input.photos.length > 0 && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{input.photos.map((photo, index) => <li key={`${photo.src.slice(0, 80)}-${index}`} className="min-w-0 overflow-hidden rounded-xl border border-line"><StayPhoto photo={photo} className="aspect-[1.3]" /><div className={actions}><Button variant="quiet" aria-label={`Remove photo ${index + 1}`} onClick={() => change({ photos: input.photos.filter((_, position) => position !== index) })}>Remove</Button>{index > 0 && <Button variant="quiet" aria-label={`Make photo ${index + 1} the cover`} onClick={() => change({ photos: [photo, ...input.photos.filter((_, position) => position !== index)] })}>Make cover</Button>}</div></li>)}</ul>}
+          {input.photos.length > 0 && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{input.photos.map((photo, index) => <PhotoTile key={`${photo.src.slice(0, 80)}-${index}`} photo={photo} index={index} disabled={reading} onRemove={() => change({ photos: input.photos.filter((_, position) => position !== index) })} onCover={() => change({ photos: [photo, ...input.photos.filter((_, position) => position !== index)] })} />)}</ul>}
         </div>}
-        {step === 2 && substep === 0 && <div className="space-y-4">
+        {step === 2 && <PhotoSpaceEditor spaces={input.photoSpaces ?? []} reading={reading} onAdd={addSpace} onChange={editSpace} onRemove={(id) => change({ photoSpaces: (input.photoSpaces ?? []).filter((space) => space.id !== id) })} onUpload={uploadSpace} />}
+        {step === 3 && substep === 0 && <div className="space-y-4">
           <fieldset><legend className="sr-only">Amenities</legend><div className="grid gap-2 sm:grid-cols-2">{[...new Set([...amenities, ...input.amenities])].map((item) => <label key={item} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={input.amenities.includes(item)} onChange={() => change({ amenities: input.amenities.includes(item) ? input.amenities.filter((value) => value !== item) : [...input.amenities, item] })} />{item}</label>)}</div></fieldset>
           <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); addAmenity() }}>
             <div className="min-w-48 flex-1"><Field id="custom-amenity" label="Add an amenity"><Input id="custom-amenity" value={amenityDraft} maxLength={50} onChange={(event) => setAmenityDraft(event.target.value)} placeholder="e.g. Outdoor shower" /></Field></div>
             <Button type="submit" variant="secondary">Add amenity</Button>
           </form>
         </div>}
-        {step === 2 && substep === 1 && <div className="space-y-4">
+        {step === 3 && substep === 1 && <div className="space-y-4">
           <Field id="listing-rules" label="House rules"><TextArea id="listing-rules" value={input.houseRules ?? ''} onChange={(event) => change({ houseRules: event.target.value })} placeholder="Include check-in and check-out times, quiet hours, and any restrictions." /></Field>
         </div>}
-        {step === 3 && <div className="space-y-4">
+        {step === 4 && <div className="space-y-4">
           {substep === 0 && <Field id="listing-mode" label="How guests book"><select className={`${selectStyle} w-full`} id="listing-mode" value={input.bookingMode ?? 'instant'} onChange={(event) => change({ bookingMode: event.target.value === 'request' ? 'request' : undefined })}><option value="instant">Instant Book</option><option value="request">Request to Book</option></select></Field>}
           <Note>Offer the full property, individual rooms, or both. Linked options share availability: a room booking blocks the full property, and a full-property booking blocks all rooms.</Note>
           {substep === 0 && <div className="space-y-3 rounded-xl border border-line p-3"><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold"><input type="checkbox" className="size-4 accent-accent" checked={Boolean(input.whole)} onChange={(event) => change({ whole: event.target.checked ? existing?.input.whole ?? { guests: 2, usd: 100 } : undefined })} />Offer the full property</label>
@@ -218,20 +248,20 @@ function Wizard({ existing }: { existing?: HostListing }) {
           </div>)}
           <Button variant="secondary" disabled={input.rooms.length >= roomLimit} onClick={() => change({ rooms: [...input.rooms, { id: crypto.randomUUID(), name: '', type: 'Private Room', guests: 2, usd: 65 }] })}>Add a room</Button></>}
         </div>}
-        {step === 4 && substep === 0 && <div className="space-y-4">
+        {step === 5 && substep === 0 && <div className="space-y-4">
           <Field id="listing-available" label="First available night"><Input id="listing-available" type="date" min={existing?.input.availableFrom && existing.input.availableFrom < dateKey() ? existing.input.availableFrom : dateKey()} value={input.availableFrom ?? ''} onChange={(event) => change({ availableFrom: event.target.value || undefined })} /></Field>
           <p className={detailText}>Leave blank to allow bookings starting today. Use the calendar after saving to block individual dates or change their prices.</p>
         </div>}
-        {step === 4 && substep === 1 && <div className="space-y-4">
+        {step === 5 && substep === 1 && <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2"><Field id="listing-refund" label="Full-refund cutoff"><select className={`${selectStyle} w-full`} id="listing-refund" value={input.refundDays ?? 2} onChange={(event) => change({ refundDays: Number(event.target.value) })}>{[1, 2, 3, 5, 7, 14, 30].map((days) => <option value={days} key={days}>{days} {days === 1 ? 'day' : 'days'} before check-in</option>)}</select></Field><Field id="listing-late-refund" label="Refund after the cutoff"><select className={`${selectStyle} w-full`} id="listing-late-refund" value={input.lateRefund ?? 0} onChange={(event) => change({ lateRefund: Number(event.target.value) })}><option value={0}>No refund</option><option value={25}>25% refund</option><option value={50}>50% refund</option></select></Field></div>
           <Note>{refundRule(input)}</Note>
         </div>}
-        {step === 5 && substep === 0 && <div className="space-y-4">
+        {step === 6 && substep === 0 && <div className="space-y-4">
           {input.photos[0] && <StayPhoto photo={input.photos[0]} className="max-h-64 rounded-xl object-cover" />}
           <div><h3 className={`${sectionTitle} wrap-break-word`}>{input.name || 'Untitled listing'}</h3><p className={detailText}>{[input.propertyType, input.town, input.district, input.bookingMode === 'request' ? 'Request to Book' : 'Instant Book'].filter(Boolean).join(' · ')}</p><p className={`mt-2 wrap-break-word whitespace-pre-wrap ${detailText}`}>{input.description || 'No description yet.'}</p></div>
           <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Booking options</h4><ul className="mt-2 space-y-1 text-sm">{unitRows(input).map((unit) => <li key={unit.id}>{unit.name || 'Unnamed room'} · {unit.guests} guests · {money(unit.usd, currency, 2)}/night</li>)}</ul><p className={`mt-2 ${detailText}`}>{input.availableFrom ? `Available from ${dateLabel(input.availableFrom)}` : 'Available starting today'}</p></div><div className="space-y-2 rounded-xl bg-icon p-3"><h4 className="text-sm font-bold">Amenities and rules</h4><p className={detailText}>{input.amenities.join(', ') || 'No amenities selected'}</p><p className={`wrap-break-word whitespace-pre-wrap ${detailText}`}>{input.houseRules || 'No house rules yet.'}</p><p className={detailText}>{refundRule(input)}</p></div></div>
         </div>}
-        {step === 5 && substep === 1 && <div className="space-y-4">
+        {step === 6 && substep === 1 && <div className="space-y-4">
           {issues.length ? <div className="space-y-3" role="status">
             <p className="text-sm font-semibold text-ink">{issues.length} {issues.length === 1 ? 'item needs' : 'items need'} attention before publishing</p>
             <ul className="divide-y divide-line rounded-xl border border-line">{issues.map((issue) => <li key={issue.text}>
@@ -242,7 +272,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
           </div> : <p role="status" className="text-sm font-semibold text-accent">All required details are ready.</p>}
           <Note>Your listing will be visible to travelers after it is published.</Note>
         </div>}
-        {attempted && step !== 5 && issues.filter((issue) => issue.step === step && issue.section === substep).map((issue) => <p key={issue.text} role="alert" className="text-sm text-red-700">{issue.text}</p>)}
+        {attempted && step !== 6 && issues.filter((issue) => issue.step === step && issue.section === substep).map((issue) => <p key={issue.text} role="alert" className="text-sm text-red-700">{issue.text}</p>)}
         {error && <ErrorState>{error}</ErrorState>}
         </div>
         </div>
@@ -255,6 +285,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
           <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-3">
             {step > 0 || substep > 0 ? <button type="button" onClick={previousSection} className="min-h-12 cursor-pointer rounded-full px-4 text-sm font-semibold text-ink underline underline-offset-4 hover:bg-icon">Back</button> : <span />}
             <div className={actions}>
+              {step === 2 && !input.photoSpaces?.length && <button type="button" disabled={reading} onClick={nextSection} className="min-h-12 cursor-pointer rounded-full px-4 text-sm font-semibold text-ink underline underline-offset-4">Skip</button>}
               {step < steps.length - 1 || substep < sections[step].length - 1
                 ? <button type="button" disabled={reading} onClick={nextSection} className="listing-flow-action min-h-12 cursor-pointer rounded-full bg-accent px-7 text-sm font-semibold hover:brightness-95 disabled:opacity-50">Next</button>
                 : <button type="button" disabled={reading} onClick={() => save(true)} className="listing-flow-action min-h-12 cursor-pointer rounded-full bg-accent px-7 text-sm font-semibold hover:brightness-95 disabled:opacity-50">{existing?.status === 'Published' ? 'Save changes' : 'Publish listing'}</button>}

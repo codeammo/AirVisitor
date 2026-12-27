@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { textLink } from './auth-pages'
 import { useDemo, type Mode } from './demo-account'
 import { BookingsPage } from './booking-pages'
@@ -29,6 +29,11 @@ const mobileTabs = [
   { id: 'profile', label: 'Profile', icon: <Icon name="user" />, matches: /^\/profile$/ },
 ]
 const menuLink = 'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-sm font-bold hover:bg-icon'
+const hostNavIcons = {
+  dashboard: 'grid', listings: 'home', calendar: 'calendar', reservations: 'clipboard',
+  'host-inbox': 'message', payouts: 'wallet', 'co-hosts': 'users', 'host-experiences': 'compass',
+  properties: 'home', invitations: 'mail',
+} as const
 
 export function Header({ brand }: { brand: ReactNode }) {
   const demo = useDemo()
@@ -58,6 +63,10 @@ export function Header({ brand }: { brand: ReactNode }) {
   const target = verified ? '/workspace' : '/verify'
   const switchMode = (mode: Mode) => { demo.setMode(mode); setMenu(false) }
   const switchText = traveling ? 'Switch to hosting' : 'Switch to traveling'
+  const hostNavigation = !traveling && verified ? navigation[demo.mode].filter((item) => {
+    const tool = managementTools.find((entry) => entry.id === item.id)
+    return demo.mode !== 'Co-host' || !tool || traveler.managed.some((listing) => traveler.can(listing.id, tool.permission))
+  }) : []
 
   useEffect(() => {
     if (!homePage) { setScrolled(true); return }
@@ -68,17 +77,26 @@ export function Header({ brand }: { brand: ReactNode }) {
   }, [homePage])
 
   if (!demo.account) return <header className="mx-auto flex min-h-[74px] w-full max-w-[1600px] items-center justify-between gap-4 px-5 sm:px-9 lg:min-h-[88px] lg:px-12">
-    {brand}<span className="hidden items-center gap-2 text-right text-sm font-bold text-muted sm:flex"><Icon name="pin" className="size-4 shrink-0" />Southern Province, Sri Lanka</span>
+    {brand}
   </header>
 
   return <header className={`sticky top-0 z-30 border-b bg-white transition-colors ${homePage && !scrolled ? 'border-transparent' : 'border-line'}`}>
-    <div className="mx-auto grid min-h-[85px] w-full max-w-[1600px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-5 py-2.5 sm:px-9 lg:grid-cols-[minmax(150px,1fr)_minmax(0,760px)_minmax(210px,1fr)] lg:px-12">
+    <div className={`mx-auto grid min-h-[85px] w-full max-w-[1600px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-5 py-2.5 sm:px-9 lg:px-12 ${traveling ? 'lg:grid-cols-[minmax(150px,1fr)_minmax(0,760px)_minmax(210px,1fr)]' : 'lg:grid-cols-[auto_minmax(0,1fr)_auto]'}`}>
       <div className="col-start-1 row-start-1">{brand}</div>
-      <div className={`col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 ${traveling ? '' : 'hidden lg:block'}`}>
-        {traveling ? <HeaderSearch key={`${pathname}${search}`} search={search} /> : <span className="hidden justify-center gap-2 text-sm font-bold text-muted lg:flex"><Icon name="pin" className="size-4" /> Southern Province, Sri Lanka</span>}
-      </div>
+      {traveling ? <div className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1"><HeaderSearch key={`${pathname}${search}`} search={search} /></div> : verified && <nav aria-label={`${demo.mode} navigation`} className="col-span-2 row-start-2 flex min-w-0 items-center gap-1 overflow-x-auto pb-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-center lg:pb-0">
+        {hostNavigation.map((item) => {
+          const active = pathname === `/workspace/${item.id}` || pathname.startsWith(`/workspace/${item.id}/`) ||
+            (item.id === 'listings' && pathname.startsWith('/workspace/listings/')) ||
+            (item.id === 'host-experiences' && pathname.startsWith('/workspace/experiences/'))
+          const icon = hostNavIcons[item.id as keyof typeof hostNavIcons] ?? 'grid'
+          return <Link key={item.id} to={`/workspace/${item.id}`} aria-label={item.name} title={item.name} aria-current={active ? 'page' : undefined}
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold focus-visible:!outline-offset-[-3px] ${active ? 'bg-icon text-accent' : 'text-muted hover:bg-icon hover:text-ink'}`}>
+            <Icon name={icon} className="size-5 shrink-0" />{active && <span className="whitespace-nowrap text-accent">{item.name}</span>}
+          </Link>
+        })}
+      </nav>}
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-3 lg:col-start-3">
-        <Link to={target} onClick={() => switchMode(traveling ? 'Host' : 'Traveler')} className="hidden min-h-11 items-center rounded-full px-2 text-sm leading-tight font-bold hover:bg-icon sm:inline-flex">{switchText}</Link>
+        <Link to={target} onClick={() => switchMode(traveling ? 'Host' : 'Traveler')} aria-label={switchText} title={switchText} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line text-accent hover:bg-icon"><Icon name="switch" className="size-5" /></Link>
         <div className="relative" ref={menuRoot} onKeyDown={(event) => {
           if (event.key === 'Escape' && menu) { event.preventDefault(); setMenu(false); menuButton.current?.focus() }
         }}>
@@ -89,7 +107,6 @@ export function Header({ brand }: { brand: ReactNode }) {
           </button>
           {menu && <div id="account-popover" aria-label="Your account" role="region" className="absolute top-full right-0 z-10 mt-2 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2.5rem)] overflow-auto rounded-2xl border border-line bg-white p-2 shadow-xl">
             <div className="space-y-1 border-b border-line px-2.5 py-2"><p className="font-bold">{demo.account.name}</p><p className="break-all text-sm text-muted">{demo.account.email}</p><StatusBadge status={demo.account.verification} /></div>
-            <Link to={target} onClick={() => switchMode(traveling ? 'Host' : 'Traveler')} className={`${menuLink} sm:hidden`}>{switchText}</Link>
             {coHosting && demo.mode !== 'Co-host' && <Link to={target} onClick={() => switchMode('Co-host')} className={menuLink}>Switch to co-hosting</Link>}
             {demo.mode === 'Co-host' && <Link to={target} onClick={() => switchMode('Host')} className={menuLink}>Switch to hosting</Link>}
             <label className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm font-bold">Currency<select value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value as 'USD' | 'EUR')} className={selectStyle}><option>USD</option><option>EUR</option></select></label>
@@ -102,13 +119,7 @@ export function Header({ brand }: { brand: ReactNode }) {
         </div>
       </div>
     </div>
-    {(!traveling || !verified) && <nav aria-label={`${demo.mode} navigation`} className="mx-auto flex w-full max-w-[1600px] gap-x-6 overflow-x-auto px-5 sm:px-9 lg:justify-between lg:gap-x-8 lg:px-12">
-      {verified && !traveling && navigation[demo.mode].filter((item) => {
-        const tool = managementTools.find((entry) => entry.id === item.id)
-        return demo.mode !== 'Co-host' || !tool || traveler.managed.some((listing) => traveler.can(listing.id, tool.permission))
-      }).map((item) => <NavLink key={item.id} to={`/workspace/${item.id}`} className={({ isActive }) => `inline-flex min-h-11 shrink-0 items-center border-b-2 text-sm font-bold focus-visible:!outline-offset-[-3px] ${isActive ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{item.name}</NavLink>)}
-      {!verified && <Link to="/verify" className={`${textLink} gap-2 border-b-2 border-accent`}><Icon name="shield" className="size-4" /> Verify identity to get started</Link>}
-    </nav>}
+    {!verified && <nav aria-label="Account navigation" className="mx-auto flex w-full max-w-[1600px] px-5 sm:px-9 lg:px-12"><Link to="/verify" className={`${textLink} gap-2 border-b-2 border-accent`}><Icon name="shield" className="size-4" /> Verify identity to get started</Link></nav>}
     {panel && <Modal title="Notifications" onClose={() => setPanel(false)}>
       {waitingInvite ? <div className="space-y-3 rounded-xl border border-line p-4">
         <StatusBadge status="New invitation" /><p className="font-bold">You’ve been invited to co-host</p><p className="text-sm leading-relaxed text-muted">Review the property and permissions before you accept or decline.</p>

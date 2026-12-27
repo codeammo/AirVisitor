@@ -10,12 +10,12 @@ export type Invitation = {
 
 export const managementTools = [
   { id: 'listings', name: 'My listings', permission: 'Full Control' },
+  { id: 'host-experiences', name: 'Experiences', permission: 'Full Control' },
   { id: 'calendar', name: 'Calendar', permission: 'Block Calendar' },
   { id: 'reservations', name: 'Bookings & requests', permission: 'Handle Bookings' },
   { id: 'host-inbox', name: 'Messages', permission: 'Messaging' },
   { id: 'payouts', name: 'Payouts', permission: 'Full Control' },
   { id: 'co-hosts', name: 'Co-hosts', permission: 'Full Control' },
-  { id: 'host-experiences', name: 'Experiences', permission: 'Full Control' },
 ] as const satisfies readonly { id: string; name: string; permission: Permission }[]
 
 export function hasPermission(invites: Invitation[], propertyId: string, recipient: string, permission: Permission) {
