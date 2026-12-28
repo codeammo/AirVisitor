@@ -11,6 +11,7 @@ import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, Passwo
 export function MessagesPage() {
   const { id } = useParams()
   const traveler = useTraveler()
+  const [error, setError] = useState('')
   const property = traveler.propertyById(id)
   const list = traveler.catalog.filter((item) => item.id === id || traveler.conversations.includes(item.id)).sort((a, b) => {
     const latest = (propertyId: string) => traveler.messages.filter((message) => message.propertyId === propertyId).at(-1)?.at ?? 0
@@ -34,9 +35,11 @@ export function MessagesPage() {
           event.preventDefault()
           const form = event.currentTarget
           const text = formValue(new FormData(form), 'message')
-          if (text) { traveler.sendMessage(property.id, text); form.reset(); form.querySelector('textarea')?.focus() }
+          if (text && traveler.sendMessage(property.id, text)) { setError(''); form.reset(); form.querySelector('textarea')?.focus() }
+          else setError(text ? 'This message could not be sent. Check the conversation and try again.' : 'Write a message before sending.')
         }}>
-          <Field id="chat-message" label="Your message"><TextArea id="chat-message" name="message" rows={2} required placeholder={`Write to ${property.host}…`} /></Field>
+          <Field id="chat-message" label="Your message"><TextArea id="chat-message" name="message" rows={2} maxLength={2000} required placeholder={`Write to ${property.host}…`} /></Field>
+          {error && <ErrorState>{error}</ErrorState>}
           <div className={actions}><Button type="submit">Send message <Icon name="arrow" className="size-4" /></Button></div>
         </form>
       </section> : <div><EmptyState title={id ? 'Conversation not found' : 'Choose a conversation'}>Open a chat from the list or message a host from a stay page.</EmptyState><Link className={`${linkButton} mt-3`} to="/workspace/stays">Explore stays</Link></div>}

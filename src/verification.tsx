@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router'
 import { PageHeading, textLink } from './auth-pages'
 import { useDemo } from './demo-account'
 import { Button, Field, Icon, Input, LoadingState, selectStyle, StatusBadge } from './ui'
+import { identityDocumentIssue, identitySelfieIssue, validOtpEntry } from './review-rules'
 
 const steps = ['Document', 'Mobile OTP', 'Selfie', 'Status']
 export default function Verification() {
@@ -36,13 +37,9 @@ export default function Verification() {
     setStep(next)
   }
 
-  function fileError(data: FormData, key: string, selfie = false) {
+  function uploaded(data: FormData, key: string) {
     const file = data.get(key)
-    if (!(file instanceof File) || !file.size) return selfie ? 'Choose a selfie to continue.' : 'Choose a document to continue.'
-    const allowed = file.type.startsWith('image/') || (!selfie && file.type === 'application/pdf')
-    if (!allowed) return selfie ? 'Choose an image file for your selfie.' : 'Choose an image or PDF document.'
-    if (file.size > (selfie ? 5 : 10) * 1024 * 1024) return `Choose a file smaller than ${selfie ? '5' : '10'} MB.`
-    return ''
+    return file instanceof File && file.size ? { type: file.type, size: file.size } : undefined
   }
 
   function sendCode() {
@@ -58,18 +55,17 @@ export default function Verification() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     if (currentStep === 0) {
-      if (!String(data.get('documentNumber') ?? '').trim()) return setError('Enter your document number to continue.')
-      const problem = fileError(data, 'documentFile')
+      const problem = identityDocumentIssue(document, String(data.get('documentNumber') ?? ''), uploaded(data, 'documentFile'))
       if (problem) return setError(problem)
       proceed(1)
     } else if (currentStep === 1) {
-      if (!/^\d{6}$/.test(String(data.get('otp') ?? '').trim()) || !otpSent) return setError('Enter the six-digit code sent to your phone.')
+      if (!validOtpEntry(otpSent, String(data.get('otp') ?? ''))) return setError('Enter the six-digit code sent to your phone.')
       proceed(2)
     } else if (currentStep === 2) {
-      const problem = fileError(data, 'selfieFile', true)
+      const problem = identitySelfieIssue(uploaded(data, 'selfieFile'))
       if (problem) return setError(problem)
       setError('')
-      demo.review('Under manual review', document)
+      if (!demo.review('Under manual review', document)) setError('A verification submission is already in progress. Refresh your status before trying again.')
     }
   }
 

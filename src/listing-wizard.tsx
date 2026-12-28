@@ -11,6 +11,7 @@ import { dateKey, dateLabel, districts, money, refundRule, type Room, type Photo
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, sectionTitle, TextArea, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
+import { listingPhotoLimit, listingRoomLimit } from './listing-validation'
 import { Button, ErrorState, Field, Icon, Input, Modal, Note, selectStyle } from './ui'
 
 const steps = ['Property details', 'Photos', 'Rooms and spaces', 'Amenities & rules', 'Units & prices', 'Availability & refunds', 'Preview']
@@ -50,8 +51,8 @@ const prompts = [
 ]
 const amenities = ['Wi-Fi', 'Air conditioning', 'Kitchen', 'Pool', 'Free parking', 'Beach access', 'Garden terrace', 'Ocean view', 'Workspace', 'Breakfast']
 const listingBack = { to: '/workspace/listings', label: 'Back to listings' }
-const photoLimit = 6
-const roomLimit = 8
+const photoLimit = listingPhotoLimit
+const roomLimit = listingRoomLimit
 const safeRead = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader()
   reader.onload = () => resolve(String(reader.result))
@@ -211,7 +212,7 @@ function Wizard({ existing }: { existing?: HostListing }) {
             <Field id="listing-town" label="Town or neighborhood"><Input id="listing-town" maxLength={70} value={input.town} onChange={(event) => change({ town: event.target.value })} placeholder="e.g. Mirissa" /></Field>
           </div>
           <SouthernMap camera={camera} onCamera={setCamera} onPick={pickLocation} pins={input.x || input.y ? [{ id: 'listing-pin', x: input.x, y: input.y, label: 'Selected location', caption: 'Selected listing location' }] : []} className="min-h-[260px] sm:min-h-[320px]" />
-          <p className="wizard-hint">{input.x || input.y ? 'Location marked. Click again to move the pin.' : 'Click anywhere on the map to place a pin. Drag to pan.'}</p>
+          <p className="wizard-hint">{input.x || input.y ? 'Location marked. Click again to move the pin.' : 'Place a pin within the selected district in Southern Province. Drag to pan.'}</p>
         </div>}
         {step === 1 && substep === 0 && <div className="space-y-4">
           <label htmlFor="listing-photos" onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); if (!reading && input.photos.length < photoLimit) void upload(event.dataTransfer.files) }}

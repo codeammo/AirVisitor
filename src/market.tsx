@@ -153,6 +153,7 @@ export function Workspace() {
   if (!demo.account) return <Navigate replace to="/login" />
   if (section === 'invitations') return <Invitations />
   if (demo.account.verification !== 'Verified') return <Navigate replace to="/verify" />
+  if (demo.mode === 'Co-host' && !traveler.incomingInvites.some((invite) => invite.status === 'Accepted')) return <NoPermission />
   if (section === 'calendar-sync') {
     const calendarParams = new URLSearchParams(params)
     calendarParams.set('tab', 'sync')

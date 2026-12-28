@@ -1,4 +1,10 @@
-export const districts = ['Galle', 'Matara', 'Hambantota'] as const
+import { districts } from './listing-location'
+export { districts } from './listing-location'
+import { nightsBetween } from './date-rules.ts'
+export { nightsBetween } from './date-rules.ts'
+import { isAvailable, selectionInfo } from './booking-rules'
+export { isAvailable, linkedSelection, selectionInfo } from './booking-rules'
+import { paymentTotal, roundMoney } from './payment-rules'
 export const listingTypes = ['Entire Property', 'Private Room', 'Shared Room'] as const
 export type ListingType = (typeof listingTypes)[number]
 export type Photo = { src: string; alt: string }
@@ -72,7 +78,7 @@ export type Trip = { id: string; propertyId: string; owner: string; start: strin
 export type StaySelection = Pick<Trip, 'propertyId' | 'start' | 'end' | 'selection' | 'guests'>
 export const bookingConfig = { serviceFee: null as number | null, holdMinutes: 10 }
 export const serviceFeeLabel = 'Service fee (TBC)'
-export const priceTotal = (subtotal: number) => subtotal + (bookingConfig.serviceFee ?? 0)
+export const priceTotal = (subtotal: number) => paymentTotal(subtotal, bookingConfig.serviceFee)
 type RefundPolicy = Pick<Property, 'refundDays' | 'lateRefund'>
 export const cancelDays = (policy: RefundPolicy) => policy.refundDays ?? 2
 export const refundRule = (policy: RefundPolicy) => `Full refund through ${cancelDays(policy)} ${cancelDays(policy) === 1 ? 'day' : 'days'} before check-in (calendar days). ${policy.lateRefund ? `${policy.lateRefund}% refund after that.` : 'No refund after that.'}`
@@ -89,11 +95,6 @@ export function dateKey(date = new Date()) {
 export function addDays(value: string, days: number) {
   return new Date(Date.parse(`${value}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10)
 }
-export function nightsBetween(start: string, end: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return 0
-  const nights = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY
-  return Number.isFinite(nights) && nights > 0 ? nights : 0
-}
 export function dateLabel(date: string) {
   return new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
 }
@@ -105,26 +106,12 @@ export function mockTrips(today = dateKey()): Trip[] {
   ]
 }
 
-export function isAvailable(property: Property, selection: string[], start: string, end: string, trips: Trip[]) {
-  if (property.availableFrom && start < property.availableFrom) return false
-  if (Object.entries(property.calendar ?? {}).some(([unit, days]) => linkedSelection(selection, [unit]) &&
-    Object.entries(days).some(([day, value]) => day >= start && day < end && (value.manual || value.external)))) return false
-  return !trips.some((trip) => !trip.cancelled && trip.propertyId === property.id && start < trip.end && end > trip.start && linkedSelection(selection, trip.selection))
-}
-
-export const linkedSelection = (a: string[], b: string[]) => a.includes('whole') || b.includes('whole') || a.some((unit) => b.includes(unit))
-
-export function selectionInfo(property: Property, selection: string[]) {
-  if (selection.includes('whole') && property.whole) return { ...property.whole, name: 'Entire property' }
-  const rooms = property.rooms.filter((room) => selection.includes(room.id))
-  return { guests: rooms.reduce((sum, room) => sum + room.guests, 0), usd: rooms.reduce((sum, room) => sum + room.usd, 0), name: rooms.map((room) => room.name).join(', ') }
-}
 
 export function staySubtotal(property: Property, selection: string[], start: string, end: string) {
   const nights = nightsBetween(start, end)
   const units: { id: string; usd: number }[] = selection.includes('whole') && property.whole ? [{ id: 'whole', usd: property.whole.usd }] : property.rooms.filter((room) => selection.includes(room.id))
-  return units.reduce((total, unit) => total + nights * unit.usd + Object.entries(property.calendar?.[unit.id] ?? {}).reduce((delta, [day, rule]) =>
-    day >= start && day < end && rule.usd !== undefined ? delta + rule.usd - unit.usd : delta, 0), 0)
+  return roundMoney(units.reduce((total, unit) => total + nights * unit.usd + Object.entries(property.calendar?.[unit.id] ?? {}).reduce((delta, [day, rule]) =>
+    day >= start && day < end && rule.usd !== undefined ? delta + rule.usd - unit.usd : delta, 0), 0))
 }
 
 export function offers(property: Property, type: string, guests: number, start: string, end: string, trips: Trip[]) {

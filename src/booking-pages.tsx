@@ -100,7 +100,8 @@ export function BookingDetail() {
     {modal === 'cancel' && <Modal title="Cancel this booking?" onClose={() => setModal(null)}><div className="space-y-4"><p className={detailText}>{refundRule(trip.policy ?? property)}</p>
       <dl className="space-y-2 rounded-xl border border-line p-3 text-sm"><div className="flex justify-between gap-3"><dt>Amount paid</dt><dd>{money(trip.total, currency, 2)} {currency}</dd></div><div className="flex justify-between gap-3"><dt>Non-refundable amount</dt><dd>{money(Math.max(0, trip.total - refund), currency, 2)}</dd></div><div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold"><dt>Estimated refund</dt><dd>{money(refund, currency, 2)}</dd></div></dl>
       <Note>Cancelling releases the stay dates. Any separate experience reservation remains confirmed.</Note>
-      <div className={actions}><Button variant="secondary" onClick={() => setModal(null)}>Keep booking</Button><Button onClick={() => { traveler.cancelTrip(trip.id); setModal(null) }}>Confirm cancellation</Button></div>
+      {error && <ErrorState>{error}</ErrorState>}
+      <div className={actions}><Button variant="secondary" onClick={() => setModal(null)}>Keep booking</Button><Button onClick={() => { if (traveler.cancelTrip(trip.id)) setModal(null); else setError('This booking could not be cancelled. Check its status and payment record.') }}>Confirm cancellation</Button></div>
     </div></Modal>}
     {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, text); demo.setToast('Your report has been submitted.'); setModal(null) }}>
       <Field id="problem-report" label="What happened?"><TextArea id="problem-report" name="report" required defaultValue={traveler.complaints[trip.id]} /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Save report</Button>
@@ -110,19 +111,20 @@ export function BookingDetail() {
 
 export function ReviewPage() {
   const { id } = useParams()
+  const { account } = useDemo()
   const traveler = useTraveler()
   const [rating, setRating] = useState(0)
   const [error, setError] = useState('')
   const trip = traveler.myTrips.find((item) => item.id === id)
   const submitted = traveler.reviews.some((item) => item.tripId === id)
-  const allowed = trip && !trip.cancelled && trip.end <= dateKey()
-  return <TravelerPage title={submitted ? 'Review published' : 'Write a review'} description={submitted ? 'Your review now appears on the property page.' : allowed ? `Share how your stay at ${traveler.propertyById(trip.propertyId)?.name} went.` : 'You can only review your own completed stays.'} back={{ to: trip ? `/bookings/${trip.id}` : bookingHome, label: trip ? 'Back to booking' : 'Back to bookings' }}>
+  const allowed = trip && account?.verification === 'Verified' && !trip.cancelled && trip.end <= dateKey()
+  return <TravelerPage title={submitted ? 'Review published' : 'Write a review'} description={submitted ? 'Your review now appears on the property page.' : allowed ? `Share how your stay at ${traveler.propertyById(trip.propertyId)?.name} went.` : account?.verification !== 'Verified' ? 'Verify your identity before publishing a review.' : 'You can only review your own completed stays.'} back={{ to: trip ? `/bookings/${trip.id}` : bookingHome, label: trip ? 'Back to booking' : 'Back to bookings' }}>
     {submitted && trip ? <Link className={primaryLink} to={`/stays/${trip.propertyId}#reviews`}>View property reviews</Link> : allowed && <form className={`${panel} max-w-2xl space-y-4`} onSubmit={(event) => {
       event.preventDefault()
       if (!traveler.writeReview(trip.id, rating, formValue(new FormData(event.currentTarget), 'review'))) setError('Choose a star rating and enter your review.')
     }}>
       <fieldset><legend className="mb-2 text-sm font-bold">Overall rating</legend><div className="flex flex-wrap gap-1">{[1, 2, 3, 4, 5].map((number) => <label className="relative" key={number}><input className="peer sr-only" type="radio" name="stars" value={number} checked={rating === number} onChange={() => setRating(number)} aria-label={`${number} ${number === 1 ? 'star' : 'stars'}`} /><span className={`grid size-11 cursor-pointer place-items-center rounded-lg border border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${rating >= number ? 'bg-icon text-ink' : 'text-muted'}`}><TravelIcon name="star" filled={rating >= number} /></span></label>)}</div></fieldset>
-      <Field id="review-text" label="Your review"><TextArea id="review-text" name="review" required placeholder="What should other travelers know?" /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Publish review</Button>
+      <Field id="review-text" label="Your review"><TextArea id="review-text" name="review" maxLength={2000} required placeholder="What should other travelers know?" /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Publish review</Button>
     </form>}
   </TravelerPage>
 }

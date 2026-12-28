@@ -1,5 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { Button } from './ui'
+import { provincePath } from './listing-location'
 
 const WIDTH = 1000
 const HEIGHT = 520
@@ -22,7 +23,7 @@ export function inView(camera: Camera, point: {x: number; y: number}) {
   return p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100
 }
 
-const province = 'M74 162 105 107 169 73 221 89 270 53 327 73 381 63 424 113 466 93 521 122 554 96 596 123 639 87 680 106 733 70 779 83 817 54 883 87 923 149 955 161 926 238 878 270 847 293 812 307 772 309 731 345 692 350 651 365 610 412 565 393 530 416 478 414 437 440 395 448 357 458 324 459 305 438 255 434 239 410 208 399 184 365 155 361 130 315 92 285 87 249 62 212Z'
+const province = provincePath
 const road = 'M91 275Q133 288 155 336T237 394Q277 412 332 423T418 422Q471 397 521 408T598 384Q649 351 705 337T784 294Q832 281 880 248T922 184'
 const inlandRoad = 'M107 276Q174 220 238 223T356 201Q405 168 489 176T602 172Q682 116 742 144T907 163'
 

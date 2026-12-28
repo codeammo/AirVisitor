@@ -154,8 +154,9 @@ function RequestCard({ request }: { request: ReturnType<typeof useTraveler>['hos
       event.preventDefault()
       const form = event.currentTarget
       const text = formValue(new FormData(form), 'reply')
-      if (text) { traveler.replyToRequest(request.id, text); form.reset(); form.querySelector('textarea')?.focus() }
-    }}><Field id={`request-reply-${request.id}`} label="Reply to traveler"><TextArea id={`request-reply-${request.id}`} name="reply" rows={2} required /></Field><Button type="submit">Send reply</Button></form>}
+      if (text && traveler.replyToRequest(request.id, text)) { setError(''); form.reset(); form.querySelector('textarea')?.focus() }
+      else setError(text ? 'Your reply could not be sent. Check the request and try again.' : 'Write a reply before sending.')
+    }}><Field id={`request-reply-${request.id}`} label="Reply to traveler"><TextArea id={`request-reply-${request.id}`} name="reply" rows={2} maxLength={2000} required /></Field><Button type="submit">Send reply</Button></form>}
   </article>
 }
 
@@ -185,6 +186,7 @@ export function HostInbox() {
   const [params] = useSearchParams()
   const property = params.get('listing')
   const [thread, setThread] = useState('')
+  const [error, setError] = useState('')
   const threadKey = (item: { propertyId: string; owner: string }) => `${item.propertyId}|${item.owner}`
   const threads = [...new Map(traveler.hostMessages.filter((item) => !property || item.propertyId === property).map((item) => [threadKey(item), item])).values()].sort((a, b) => b.at - a.at)
   const selected = threads.find((item) => threadKey(item) === thread)
@@ -192,7 +194,7 @@ export function HostInbox() {
     <div className="grid items-start gap-4 md:grid-cols-[280px_1fr]">
       <aside className={`${panel} space-y-3`}><h2 className={sectionTitle}>Conversations</h2>{threads.length ? threads.map((item) => <Button key={threadKey(item)} className="w-full !justify-start text-left" variant={thread === threadKey(item) ? 'primary' : 'secondary'} aria-pressed={thread === threadKey(item)} onClick={() => { setThread(threadKey(item)); traveler.readHostThread(item.propertyId, item.owner) }}><span className="min-w-0"><span className="block capitalize">{guestLabel(item.owner)}</span><span className="block truncate font-normal">{traveler.propertyById(item.propertyId)?.name}</span></span>{traveler.hostUnread.some((message) => threadKey(message) === threadKey(item)) && <span className="ml-auto shrink-0 text-xs">New</span>}</Button>) : <p className={detailText}>No messages yet.</p>}</aside>
       {selected ? <section className={`${panel} space-y-4`}><h2 className={`${sectionTitle} capitalize`}>{guestLabel(selected.owner)}</h2><div role="log" aria-label="Guest messages" className="max-h-96 space-y-3 overflow-y-auto p-1">{traveler.hostMessages.filter((item) => threadKey(item) === thread).map((item) => <div className={`flex ${item.from === 'host' ? 'justify-end' : ''}`} key={item.id}><div className={`max-w-[90%] rounded-xl p-3 text-sm ${item.from === 'host' ? 'bg-accent text-on-accent' : 'bg-icon'}`}><p className="wrap-break-word whitespace-pre-wrap">{item.text}</p><MessageTime value={item.at} outgoing={item.from === 'host'} /></div></div>)}</div>
-        <form key={thread} className="space-y-3" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const text = formValue(new FormData(form), 'reply'); if (text) { traveler.replyToGuest(selected.propertyId, selected.owner, text); form.reset(); form.querySelector('textarea')?.focus() } }}><Field id="host-reply" label="Reply to guest"><TextArea id="host-reply" name="reply" required rows={2} /></Field><Button type="submit">Send reply</Button></form>
+        <form key={thread} className="space-y-3" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const text = formValue(new FormData(form), 'reply'); if (text && traveler.replyToGuest(selected.propertyId, selected.owner, text)) { setError(''); form.reset(); form.querySelector('textarea')?.focus() } else setError(text ? 'Your reply could not be sent. Check the conversation and try again.' : 'Write a reply before sending.') }}><Field id="host-reply" label="Reply to guest"><TextArea id="host-reply" name="reply" required rows={2} maxLength={2000} /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Send reply</Button></form>
       </section> : <EmptyState title="Choose a conversation">Select a guest to see their messages.</EmptyState>}
     </div>
   </TravelerPage>

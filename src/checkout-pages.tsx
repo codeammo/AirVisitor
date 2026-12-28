@@ -134,7 +134,7 @@ export function RequestForm() {
         <Field id="request-end" label="Check-out"><Input id="request-end" name="end" type="date" required min={start && start >= dateKey() ? addDays(start, 1) : addDays(dateKey(), 1)} value={end} onChange={(event) => setEnd(event.target.value)} /></Field>
       </div>
       <Field id="request-guests" label="Guests"><Input id="request-guests" name="guests" type="number" required min={1} max={option.guests} defaultValue={Math.min(option.guests, Number(params.get('guests')) || 1)} /></Field>
-      <Field id="request-message" label={`Message ${stay.host}`}><TextArea id="request-message" name="message" required placeholder="Tell your host a little about your trip." /></Field>
+      <Field id="request-message" label={`Message ${stay.host}`}><TextArea id="request-message" name="message" maxLength={2000} required placeholder="Tell your host a little about your trip." /></Field>
       <p className="border-t border-line pt-3 text-sm text-muted">Estimated total <strong className="ml-1 text-ink">{money(estimate, currency, 2)} {currency}</strong></p>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <Button type="submit">Send booking request <Icon name="arrow" className="size-4" /></Button>

@@ -1,12 +1,8 @@
 import { unitRows, type HostListing } from './host-data'
 import { addDays, dateKey, isAvailable, type Property, type Trip } from './traveler-data'
+import type { Permission } from './access-rules'
+export { permissions, hasPermission, type Permission, type Invitation } from './access-rules'
 
-export const permissions = ['Full Control', 'Messaging', 'Block Calendar', 'Handle Bookings'] as const
-export type Permission = (typeof permissions)[number]
-export type Invitation = {
-  id: string; propertyId: string; recipient: string; sender: string; permissions: Permission[]
-  status: 'Pending' | 'Accepted' | 'Declined' | 'Revoked'
-}
 
 export const managementTools = [
   { id: 'listings', name: 'My listings', permission: 'Full Control' },
@@ -17,11 +13,6 @@ export const managementTools = [
   { id: 'payouts', name: 'Payouts', permission: 'Full Control' },
   { id: 'co-hosts', name: 'Co-hosts', permission: 'Full Control' },
 ] as const satisfies readonly { id: string; name: string; permission: Permission }[]
-
-export function hasPermission(invites: Invitation[], propertyId: string, recipient: string, permission: Permission) {
-  return invites.some((invite) => invite.propertyId === propertyId && invite.recipient === recipient && invite.status === 'Accepted' &&
-    (invite.permissions.includes('Full Control') || invite.permissions.includes(permission)))
-}
 
 export type SyncSource = { url?: string; connected?: boolean; last?: number; error?: string; days?: string[] }
 export type UnitSync = { ical?: SyncSource; google?: SyncSource }

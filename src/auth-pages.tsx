@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useDemo, type Mode } from './demo-account'
 import { Button, ErrorState, Field, Icon, Input, Password } from './ui'
+import { minimumPasswordLength } from './account-rules'
 
 export const textLink = 'inline-flex min-h-11 items-center rounded-md text-sm font-bold text-ink underline-offset-4 hover:underline focus-visible:underline'
 
@@ -87,7 +88,8 @@ export function SignUp() {
     const password = value(data, 'password')
     if (!name || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15) return setError('Enter your name and a valid mobile number.')
     if (password !== value(data, 'confirm')) return setError('The passwords don’t match.')
-    if (!demo.register(name, value(data, 'email'), phone, password)) return setError('An account already exists with this email or mobile number. Sign in or reset your password instead.')
+    const problem = demo.register(name, value(data, 'email'), phone, password)
+    if (problem) return setError(problem)
     navigate('/verify', { replace: true })
   }
 
@@ -97,8 +99,8 @@ export function SignUp() {
       <Field id="name" label="Full name" icon="user"><Input id="name" name="name" placeholder="Sam Perera" autoComplete="off" className="pl-11" required /></Field>
       <Email />
       <Field id="phone" label="Mobile number" icon="phone"><Input id="phone" name="phone" type="tel" placeholder="+94 77 000 0102" autoComplete="off" className="pl-11" required /></Field>
-      <Password minLength={8} placeholder="At least 8 characters" />
-      <Password name="confirm" label="Confirm password" placeholder="Re-enter your password" minLength={8} />
+      <Password minLength={minimumPasswordLength} placeholder="At least 8 characters" />
+      <Password name="confirm" label="Confirm password" placeholder="Re-enter your password" minLength={minimumPasswordLength} />
       {error && <ErrorState>{error}</ErrorState>}
       <Button type="submit" className="min-h-13 w-full">Create account <Icon name="arrow" className="size-[18px]" /></Button>
     </form>
@@ -146,8 +148,8 @@ export function ResetPassword() {
       if (demo.completeReset(password)) navigate('/login', { replace: true })
       else setExpired(true)
     }} className="space-y-4">
-      <Password label="New password" minLength={8} placeholder="At least 8 characters" />
-      <Password name="confirm" label="Confirm password" minLength={8} placeholder="Re-enter your password" />
+      <Password label="New password" minLength={minimumPasswordLength} placeholder="At least 8 characters" />
+      <Password name="confirm" label="Confirm password" minLength={minimumPasswordLength} placeholder="Re-enter your password" />
       {error && <ErrorState>{error}</ErrorState>}
       <Button type="submit" className="min-h-13 w-full">Save new password <Icon name="arrow" className="size-[18px]" /></Button>
     </form>}

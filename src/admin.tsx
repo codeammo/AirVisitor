@@ -17,6 +17,7 @@ const sections = [
   { id: 'verification', label: 'Verification review', icon: 'shield' },
   { id: 'users', label: 'User management', icon: 'user' },
   { id: 'listings', label: 'Listing moderation', icon: 'pin' },
+  { id: 'experiences', label: 'Experience moderation', icon: 'sun' },
   { id: 'disputes', label: 'Disputes & complaints', icon: 'mail' },
   { id: 'reports', label: 'Reports', icon: 'upload' },
   { id: 'audit', label: 'Audit log', icon: 'lock' },
@@ -24,7 +25,7 @@ const sections = [
 const panel = 'admin-panel'
 const navigationGroups = [
   { label: 'Overview', ids: ['overview'] },
-  { label: 'Management', ids: ['verification', 'users', 'listings', 'disputes'] },
+  { label: 'Management', ids: ['verification', 'users', 'listings', 'experiences', 'disputes'] },
   { label: 'System', ids: ['reports', 'audit'] },
 ] as const
 
@@ -131,6 +132,7 @@ function Overview({ data }: { data: AdminData }) {
   const queues = [
     { title: 'Verification review', detail: pending + ' waiting for review', path: 'verification' },
     { title: 'Listing moderation', detail: reported + ' reported listings', path: 'listings' },
+    { title: 'Experience moderation', detail: data.experiences.filter((item) => item.status === 'Published').length + ' published experiences', path: 'experiences' },
     { title: 'Disputes & complaints', detail: cases + ' unresolved cases', path: 'disputes' },
   ]
   return <div className="admin-overview">
@@ -163,13 +165,10 @@ function Overview({ data }: { data: AdminData }) {
 
 function IdentityPreview({ selfie, kind }: { selfie?: boolean; kind: string }) {
   return <figure className="min-w-0 overflow-hidden rounded-xl border border-line bg-icon">
-    <div className="grid aspect-[1.65] place-items-center bg-[#e8eff5] p-3">
-      <svg viewBox="0 0 260 150" className="h-full max-h-40 w-full" role="img" aria-label={selfie ? 'Illustrated selfie' : `Illustrated ${kind} identity document`}>
-        {selfie ? <><rect x="58" y="8" width="144" height="134" rx="14" fill="#cfdae7" /><circle cx="130" cy="61" r="23" fill="#344964" /><path d="M88 125a42 40 0 0 1 84 0" fill="#344964" /><path d="M81 36V25h11m77 0h11v11m0 73v13h-11m-77 0H81v-13" fill="none" stroke="white" strokeWidth="3" /></> :
-          <><rect x="23" y="13" width="214" height="124" rx="13" fill="white" stroke="#889ab4" /><rect x="39" y="44" width="55" height="72" rx="7" fill="#cfdae7" /><circle cx="66" cy="69" r="12" fill="#344964" /><path d="M45 105a21 22 0 0 1 42 0" fill="#344964" /><path d="M111 48h91m-91 13h66m-66 13h91m-91 13h55m-55 13h79" stroke="#889ab4" strokeWidth="4" strokeLinecap="round" /><path d="M41 30h57" stroke="#344964" strokeWidth="5" strokeLinecap="round" /></>}
-      </svg>
+    <div className="grid aspect-[1.65] place-items-center bg-icon p-3 text-muted">
+      <div className="grid justify-items-center gap-2 text-center"><Icon name={selfie ? 'user' : 'lock'} className="size-7 text-accent" /><span className="text-xs">Evidence preview unavailable</span></div>
     </div>
-    <figcaption className="p-3 text-sm font-bold">{selfie ? 'Selfie' : `Document · ${kind}`}<span className="block font-normal text-muted">Preview</span></figcaption>
+    <figcaption className="p-3 text-sm font-semibold">{selfie ? 'Selfie evidence' : `Document · ${kind}`}</figcaption>
   </figure>
 }
 
@@ -185,20 +184,20 @@ function VerificationQueue({ id }: { id?: string }) {
     return <>
       <Heading title={subject.name} back="/admin/verification">Verification submission · {subject.email}</Heading>
       <div className="grid items-start gap-4 xl:grid-cols-[1.45fr_1fr]">
-        <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Identity comparison</h2><div className="grid gap-3 sm:grid-cols-2"><IdentityPreview kind={check.kind} /><IdentityPreview kind={check.kind} selfie /></div><Note>Submitted identity documents are shown here for review.</Note></section>
+        <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Identity comparison</h2><div className="grid gap-3 sm:grid-cols-2"><IdentityPreview kind={check.kind} /><IdentityPreview kind={check.kind} selfie /></div><Note>Secure identity evidence is not connected in this frontend. Review flags and decisions here are part of the local workflow.</Note></section>
         <section className={`${panel} space-y-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className={sectionTitle}>Review decision</h2><StatusBadge status={subject.verification} /></div><dl className="space-y-2 text-sm"><div><dt className="font-bold">Match result</dt><dd>{check.match}</dd></div><div><dt className="font-bold">Flag</dt><dd>{check.flag}</dd></div><div><dt className="font-bold">Submitted</dt><dd>{timestamp(check.at)}</dd></div></dl>
           {subject.verification === 'Under manual review' ? <form className="space-y-3 border-t border-line pt-4" onSubmit={(event) => {
             event.preventDefault()
             const reason = formValue(new FormData(event.currentTarget), 'reason')
             const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
-            if (!decision || !decideVerification(subject.email, decision === 'approve', reason)) { setError('Enter a reason before recording your decision.'); return }
+            if (!decision || !decideVerification(subject.email, decision === 'approve', reason)) { setError('Enter a reason of 500 characters or fewer before recording your decision.'); return }
             navigate('/admin/verification')
-          }}><Field id="decision-reason" label="Decision reason"><TextArea id="decision-reason" name="reason" rows={3} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit" value="approve">Approve</Button><Button type="submit" value="reject" variant="secondary">Reject</Button></div></form> : check.reason && <div className="rounded-xl bg-icon p-3 text-sm"><strong>Decision reason</strong><p className="mt-1 wrap-break-word">{check.reason}</p></div>}
+    }}><Field id="decision-reason" label="Decision reason"><TextArea id="decision-reason" name="reason" rows={3} maxLength={500} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit" value="approve">Approve</Button><Button type="submit" value="reject" variant="secondary">Reject</Button></div></form> : check.reason && <div className="rounded-xl bg-icon p-3 text-sm"><strong>Decision reason</strong><p className="mt-1 wrap-break-word">{check.reason}</p>{check.decisionAt && <p className={`${detailText} mt-2`}>Decision recorded {timestamp(check.decisionAt)}</p>}</div>}
         </section>
       </div>
     </>
   }
-  const entries = directory.filter((entry) => entry.reviewCase && (filter === 'Pending' ? entry.verification === 'Under manual review' : Boolean(entry.reviewCase.reason))).sort((a, b) => b.reviewCase!.at - a.reviewCase!.at)
+  const entries = directory.filter((entry) => entry.reviewCase && (filter === 'Pending' ? entry.verification === 'Under manual review' : entry.verification === 'Verified' || entry.verification === 'Rejected')).sort((a, b) => (b.reviewCase!.decisionAt ?? b.reviewCase!.at) - (a.reviewCase!.decisionAt ?? a.reviewCase!.at))
   return <><Heading title="Verification review">Review flagged or escalated identity submissions.</Heading>
     <div className="mb-4"><Filters options={['Pending', 'Decided']} active={filter} select={setFilter} label="Verification status" /></div>
     {entries.length ? <ul className={`${panel} divide-y divide-line !py-1`}>{entries.map((entry) => <li key={entry.email} className="flex flex-wrap items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="font-bold">{entry.name}</p><p className={`${detailText} wrap-break-word`}>{entry.email} · {entry.reviewCase?.flag}</p><p className={detailText}>{timestamp(entry.reviewCase!.at)}</p></div><div className={actions}><StatusBadge status={entry.verification} /><Link className={linkButton} to={`/admin/verification/${encodeURIComponent(entry.email)}`}>{filter === 'Pending' ? 'Review submission' : 'View decision'}</Link></div></li>)}</ul> : <EmptyState title="No submissions in this view">New escalations and recorded decisions appear here.</EmptyState>}
@@ -258,8 +257,31 @@ function Listings({ data }: { data: AdminData }) {
     {target && <Modal title="Remove listing?" onClose={() => setTarget(null)}><form className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       if (moderateListing(target, formValue(new FormData(event.currentTarget), 'reason'))) setTarget(null)
-      else setError('Enter a removal reason for this listing.')
-    }}><p className={detailText}>This hides the listing from travelers and blocks it from being republished.</p><Field id="listing-moderation-reason" label="Removal reason"><TextArea id="listing-moderation-reason" name="reason" rows={3} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">Confirm removal</Button><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div></form></Modal>}
+      else setError('Enter a removal reason of 500 characters or fewer.')
+    }}><p className={detailText}>This hides the listing from travelers and blocks it from being republished.</p><Field id="listing-moderation-reason" label="Removal reason"><TextArea id="listing-moderation-reason" name="reason" rows={3} maxLength={500} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">Confirm removal</Button><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div></form></Modal>}
+  </>
+}
+
+function Experiences({ data }: { data: AdminData }) {
+  const { moderateExperience } = useTraveler()
+  const [filter, setFilter] = useState('Published')
+  const [target, setTarget] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const entries = data.experiences.filter((item) => item.status === filter)
+  return <><Heading title="Experience moderation">Review published experiences and remove content that violates marketplace rules.</Heading>
+    <div className="mb-4"><Filters options={['Published', 'Hidden', 'Removed']} active={filter} select={setFilter} label="Experience filters" /></div>
+    {entries.length ? <div className="grid gap-4 xl:grid-cols-2">{entries.map((item) => <article key={item.id} className={`${panel} space-y-3`}>
+      <div className="flex items-start gap-3"><img src={item.photo.src} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /><div className="min-w-0"><h2 className={`${sectionTitle} wrap-break-word`}>{item.title || 'Untitled experience'}</h2><p className={detailText}>{item.town}, {item.district} · {item.kind}</p></div></div>
+      <div className={actions}><StatusBadge status={item.status} /></div>
+      <p className={`${detailText} wrap-break-word`}>Host: {item.owner}</p>
+      <p className="line-clamp-3 whitespace-pre-wrap text-sm">{item.description}</p>
+      {item.status === 'Removed' ? <p className={`${detailText} wrap-break-word`}><strong>Removal reason:</strong> {data.moderatedExperiences[item.id]}</p> : <Button variant="secondary" onClick={() => { setTarget(item.id); setError('') }}>Remove experience</Button>}
+    </article>)}</div> : <EmptyState title="No experiences in this view">Choose another status to review experiences.</EmptyState>}
+    {target && <Modal title="Remove experience?" onClose={() => setTarget(null)}><form className="space-y-4" onSubmit={(event) => {
+      event.preventDefault()
+      if (moderateExperience(target, formValue(new FormData(event.currentTarget), 'reason'))) setTarget(null)
+      else setError('Enter a removal reason of 500 characters or fewer.')
+    }}><p className={detailText}>This removes the experience from Traveler search. Existing bookings remain unchanged.</p><Field id="experience-moderation-reason" label="Removal reason"><TextArea id="experience-moderation-reason" name="reason" rows={3} maxLength={500} required /></Field>{error && <ErrorState>{error}</ErrorState>}<div className={actions}><Button type="submit">Confirm removal</Button><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div></form></Modal>}
   </>
 }
 
@@ -383,6 +405,7 @@ export default function AdminSection() {
   if (section === 'verification') return <VerificationQueue key={id ?? 'queue'} id={id} />
   if (section === 'users') return <Users key={id ?? 'directory'} id={id} data={adminData} />
   if (section === 'listings' && !id) return <Listings data={adminData} />
+  if (section === 'experiences' && !id) return <Experiences data={adminData} />
   if (section === 'disputes') return <Disputes key={id ?? 'cases'} id={id} data={adminData} />
   if (section === 'reports' && !id) return <Reports />
   if (section === 'audit') return <Audit id={id} />

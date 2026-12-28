@@ -1,27 +1,17 @@
-import { addDays, dateKey, districts, nightsBetween, properties, type CalendarRules, type Property, type Trip } from './traveler-data'
+import { addDays, dateKey, nightsBetween, properties, type CalendarRules, type Property, type Trip } from './traveler-data'
+import { allowedDistrict } from './listing-location'
+export { allowedDistrict, mapAnchors, nearestDistrict } from './listing-location'
+export { listingIssues, propertyTypes } from './listing-validation'
 export const sharedPropertyId = 'dalawella'
 export const newListingPath = '/workspace/listings/new'
 export const editListingPath = (id: string) => `/workspace/listings/${id}/edit`
 export const calendarPath = (id: string) => `/workspace/calendar?listing=${encodeURIComponent(id)}`
 export const defaultHouseRules = 'Check-in after 2 p.m. and check-out by 11 a.m. No indoor smoking or parties. Quiet hours start at 10 p.m.'
-export const propertyTypes = ['Villa', 'Cottage', 'Apartment', 'Guesthouse', 'House', 'Lodge', 'Other']
 export const samplePhotos = properties.flatMap((property) => property.photos).filter((photo, index, all) => all.findIndex((item) => item.src === photo.src) === index)
-export const mapAnchors = [
-  { id: 'galle-fort', district: 'Galle', x: 142, y: 321, label: 'Galle Fort' },
-  { id: 'unawatuna', district: 'Galle', x: 174, y: 354, label: 'Unawatuna' },
-  { id: 'hikkaduwa', district: 'Galle', x: 115, y: 280, label: 'Hikkaduwa' },
-  { id: 'weligama', district: 'Matara', x: 275, y: 418, label: 'Weligama' },
-  { id: 'mirissa', district: 'Matara', x: 332, y: 423, label: 'Mirissa' },
-  { id: 'matara', district: 'Matara', x: 410, y: 430, label: 'Matara' },
-  { id: 'tangalle', district: 'Hambantota', x: 598, y: 384, label: 'Tangalle' },
-  { id: 'hambantota', district: 'Hambantota', x: 755, y: 324, label: 'Hambantota' },
-  { id: 'bundala', district: 'Hambantota', x: 820, y: 278, label: 'Bundala' },
-]
 
 export type ListingInput = Omit<Property, 'id' | 'host' | 'rating' | 'reviews' | 'calendar' | 'district'> & { district: string }
 export type HostListing = { id: string; owner: string; hostName?: string; status: 'Draft' | 'Published' | 'Hidden' | 'Removed'; input: ListingInput; working?: ListingInput; calendar: CalendarRules }
 export type CalendarAction = 'block' | 'unblock' | 'price' | 'reset-price' | 'sync' | 'clear-sync'
-export const allowedDistrict = (district: string): district is Property['district'] => districts.some((entry) => entry === district)
 
 export function emptyListing(): ListingInput {
   return { name: '', propertyType: 'Villa', town: '', district: '', x: 0, y: 0, photos: [], description: '', amenities: [], houseRules: '', whole: { guests: 2, usd: 100 }, rooms: [], refundDays: 2, lateRefund: 0 }
@@ -51,32 +41,6 @@ export function toProperty(listing: HostListing): Property | null {
   return { ...input, id, district: input.district, calendar, host: original?.host ?? listing.hostName ?? 'Air Visitor host', rating: original?.rating ?? 'New', reviews: original?.reviews ?? [] }
 }
 
-export function listingIssues(input: ListingInput) {
-  const issues: { step: number; section: number; text: string }[] = []
-  const add = (step: number, section: number, text: string) => issues.push({ step, section, text })
-  const rate = (value: number) => Number.isFinite(value) && value > 0 && value <= 100000
-  const capacity = (value: number) => Number.isInteger(value) && value >= 1 && value <= 30
-  if (!input.propertyType || !propertyTypes.includes(input.propertyType)) add(0, 0, 'Choose a property type.')
-  if (!input.name.trim()) add(0, 1, 'Enter a listing name.')
-  if (!input.description.trim()) add(0, 1, 'Write a short description.')
-  if (!allowedDistrict(input.district)) add(0, 2, 'Select Galle, Matara, or Hambantota.')
-  else if (!input.town.trim() || !Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x <= 0 || input.x > 1000 || input.y <= 0 || input.y > 520) add(0, 2, 'Enter the town and mark the property on the map.')
-  else if (nearestDistrict(input.x, input.y) !== input.district) add(0, 2, 'Move the map pin to the selected district.')
-  if (!input.photos.length) add(1, 0, 'Add at least one property photo.')
-  if (input.photos.length > 6 || input.photos.some((photo) => !photo.src)) add(1, 0, 'Keep up to six valid property photos.')
-  if (input.photoSpaces?.some((space) => !space.name.trim() || !space.photos.length || space.photos.length > 6 || space.photos.some((photo) => !photo.src))) add(2, 0, 'Give each added space a name and one to six photos, or remove the empty space.')
-  if (!input.houseRules?.trim()) add(3, 1, 'Enter your house rules.')
-  if (!input.whole && !input.rooms.length) add(4, 0, 'Offer the full property or at least one room.')
-  if (input.whole && (!capacity(input.whole.guests) || !rate(input.whole.usd))) add(4, 0, 'Enter a guest limit from 1 to 30 and a nightly rate above zero for the full property.')
-  if (input.rooms.some((room) => !room.name.trim() || !capacity(room.guests) || !rate(room.usd))) add(4, 1, 'Each room needs a name, a guest limit from 1 to 30, and a valid nightly rate.')
-  if (input.availableFrom && (!/^\d{4}-\d{2}-\d{2}$/.test(input.availableFrom) || !Number.isFinite(Date.parse(`${input.availableFrom}T00:00:00Z`)))) add(5, 0, 'Enter a valid first available date.')
-  if ((input.refundDays !== undefined && ![1, 2, 3, 5, 7, 14, 30].includes(input.refundDays)) || (input.lateRefund !== undefined && ![0, 25, 50].includes(input.lateRefund))) add(5, 1, 'Choose a valid refund policy.')
-  return issues
-}
-
-export function nearestDistrict(x: number, y: number) {
-  return [...mapAnchors].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]?.district
-}
 
 export const unitRows = (input: ListingInput) => [
   ...(input.whole ? [{ ...input.whole, id: 'whole', name: 'Full property', type: 'Entire property' }] : []),
