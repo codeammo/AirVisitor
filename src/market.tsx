@@ -14,6 +14,7 @@ import { Discover, TravelIcon } from './traveler-discover'
 import { ExperiencesPage, MessagesPage, PaymentsPage } from './traveler-services'
 import { useTraveler } from './traveler-state'
 import { Button, EmptyState, Icon, Modal, selectStyle, StatusBadge } from './ui'
+import { SignOutDialog } from './sign-out-dialog'
 
 const navigation = {
   Traveler: [{ id: 'stays', name: 'Explore stays' }, { id: 'experiences', name: 'Experiences' }, { id: 'wishlist', name: 'Wishlist' }, { id: 'trips', name: 'My bookings' }, { id: 'messages', name: 'Messages' }, { id: 'payments', name: 'Payments' }],
@@ -42,6 +43,7 @@ export function Header({ brand }: { brand: ReactNode }) {
   const { pathname, search } = useLocation()
   const [panel, setPanel] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
   const menuRoot = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -114,12 +116,13 @@ export function Header({ brand }: { brand: ReactNode }) {
             {verified && <Link to="/profile" onClick={() => setMenu(false)} className={menuLink}>Profile and settings</Link>}
             <Link to="/verify" onClick={() => setMenu(false)} className={menuLink}>Identity verification</Link>
             {verified && traveling && <div className="border-t border-line pt-1">{navigation.Traveler.map((item) => <Link key={item.id} to={`/workspace/${item.id}`} className={menuLink} onClick={() => setMenu(false)}>{item.name}</Link>)}</div>}
-            <button type="button" className={`${menuLink} border-t border-line`} onClick={() => { setMenu(false); demo.signOut(); navigate('/login', { replace: true }) }}>Sign out</button>
+            <button type="button" className={`${menuLink} border-t border-line`} onClick={() => { setMenu(false); menuButton.current?.focus(); setConfirmSignOut(true) }}>Sign out</button>
           </div>}
         </div>
       </div>
     </div>
     {!verified && <nav aria-label="Account navigation" className="mx-auto flex w-full max-w-[1600px] px-5 sm:px-9 lg:px-12"><Link to="/verify" className={`${textLink} gap-2 border-b-2 border-accent`}><Icon name="shield" className="size-4" /> Verify identity to get started</Link></nav>}
+    {confirmSignOut && <SignOutDialog onClose={() => setConfirmSignOut(false)} onConfirm={() => { setConfirmSignOut(false); demo.signOut(); navigate('/login', { replace: true }) }} />}
     {panel && <Modal title="Notifications" onClose={() => setPanel(false)}>
       {waitingInvite ? <div className="space-y-3 rounded-xl border border-line p-4">
         <StatusBadge status="New invitation" /><p className="font-bold">You’ve been invited to co-host</p><p className="text-sm leading-relaxed text-muted">Review the property and permissions before you accept or decline.</p>

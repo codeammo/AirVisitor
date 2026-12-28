@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react'
+import './admin.css'
 import BrandMark from './brand-mark'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeading } from './auth-pages'
 import { adminEmail, useDemo, type AccountStatus } from './demo-account'
 import ErrorPage from './error-page'
+import { SignOutDialog } from './sign-out-dialog'
 import { addDays, dateKey, dateLabel } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
-import { actions, detailText, formValue, MessageTime, panel, sectionTitle, TextArea, timestamp } from './traveler-shell'
+import { actions, detailText, formValue, MessageTime, sectionTitle, TextArea, timestamp } from './traveler-shell'
 import { useTraveler, type CaseStatus } from './traveler-state'
 import { Button, EmptyState, ErrorState, Field, Icon, Input, Modal, Note, Password, selectStyle, StatusBadge } from './ui'
 
@@ -19,10 +21,15 @@ const sections = [
   { id: 'reports', label: 'Reports', icon: 'upload' },
   { id: 'audit', label: 'Audit log', icon: 'lock' },
 ] as const
+const panel = 'admin-panel'
+const navigationGroups = [
+  { label: 'Overview', ids: ['overview'] },
+  { label: 'Management', ids: ['verification', 'users', 'listings', 'disputes'] },
+  { label: 'System', ids: ['reports', 'audit'] },
+] as const
 
 type DirectoryUser = ReturnType<typeof useDemo>['directory'][number]
 type AdminData = NonNullable<ReturnType<typeof useTraveler>['adminData']>
-type Activity = ReturnType<typeof useDemo>['activity'][number]
 
 export function AdminLogin() {
   const { admin, enterAdmin } = useDemo()
@@ -51,85 +58,107 @@ export function AdminLogin() {
 }
 
 export function AdminLayout() {
-  const { admin, exitAdmin } = useDemo()
+  const { admin, exitAdmin, directory } = useDemo()
   const { pathname } = useLocation()
   const { adminData } = useTraveler()
-  const { directory } = useDemo()
   const navigate = useNavigate()
   const [mobilePath, setMobilePath] = useState('')
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   if (!admin) return <Navigate to="/admin/login" replace />
   const mobileOpen = mobilePath === pathname
   const pending = directory.filter((entry) => entry.verification === 'Under manual review').length
   const cases = adminData?.disputes.filter((item) => item.status !== 'Resolved').length ?? 0
-  return <div className="flex flex-1 flex-col bg-[#f8fafc]">
-    <header className="border-b border-line bg-white">
-      <div className="mx-auto flex min-h-[72px] w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-2 sm:px-9">
-        <Link to="/admin/overview" className="inline-flex min-h-11 items-center gap-3 rounded-lg"><BrandMark /><span className="text-lg font-bold tracking-tight">Air Visitor <span className="font-normal text-muted">/ Admin</span></span></Link>
-        <div className={actions}><Link className={`${linkButton} hidden sm:inline-flex`} to="/workspace">Marketplace</Link><Button variant="secondary" onClick={() => { exitAdmin(); navigate('/admin/login', { replace: true }) }}>Sign out</Button></div>
+  const current = sections.find((item) => pathname.startsWith('/admin/' + item.id)) ?? sections[0]
+  const signOut = () => { setConfirmSignOut(false); exitAdmin(); navigate('/admin/login', { replace: true }) }
+  return <div className="admin-shell grid flex-1 lg:grid-cols-[268px_minmax(0,1fr)]">
+    <aside className="admin-sidebar">
+      <div className="admin-brand-row">
+        <Link to="/admin/overview" className="admin-brand">
+          <BrandMark /><span><strong>Air Visitor</strong><small>Admin console</small></span>
+        </Link>
+        <button type="button" aria-label="Toggle admin navigation" aria-controls="admin-nav" aria-expanded={mobileOpen} onClick={() => setMobilePath(mobileOpen ? '' : pathname)} className="admin-menu-toggle lg:hidden"><Icon name={mobileOpen ? 'close' : 'menu'} /></button>
       </div>
-    </header>
-    <div className="mx-auto grid w-full max-w-[1600px] flex-1 lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="min-w-0 border-b border-line bg-white px-5 py-3 lg:border-r lg:border-b-0 lg:px-4 lg:py-7">
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden"><Button variant="secondary" aria-controls="admin-nav" aria-expanded={mobileOpen} onClick={() => setMobilePath(mobileOpen ? '' : pathname)}>Admin navigation <Icon name="chevron" className="size-4" /></Button><Link className={`${linkButton} sm:hidden`} to="/workspace">Marketplace</Link></div>
-        <nav id="admin-nav" aria-label="Administrator" className={`${mobileOpen ? 'mt-3 grid' : 'hidden'} gap-1 lg:mt-0 lg:grid`}>
-          <p className="px-3 pb-2 text-sm font-bold text-muted">Workspace</p>
-          {sections.map((item) => {
+      <nav id="admin-nav" aria-label="Administrator" className={'admin-nav ' + (mobileOpen ? 'grid' : 'hidden') + ' lg:grid'}>
+        {navigationGroups.map((group) => <div key={group.label} className="admin-nav-group">
+          <p>{group.label}</p>
+          {sections.filter((item) => (group.ids as readonly string[]).includes(item.id)).map((item) => {
             const count = item.id === 'verification' ? pending : item.id === 'disputes' ? cases : 0
-            return <NavLink key={item.id} to={`/admin/${item.id}`} onClick={() => setMobilePath('')} className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${isActive ? 'bg-accent text-on-accent' : 'text-ink hover:bg-icon'}`}><Icon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>{count > 0 && <span aria-label={`${count} pending`} className="rounded-full border border-current px-2 py-0.5 text-xs">{count}</span>}</NavLink>
+            return <NavLink key={item.id} to={'/admin/' + item.id} onClick={() => setMobilePath('')} className={({ isActive }) => 'admin-nav-link ' + (isActive ? 'is-active' : '')}>
+              <Icon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>{count > 0 && <span aria-label={count + ' pending'} className="admin-nav-count">{count}</span>}
+            </NavLink>
           })}
-        </nav>
-        <p className="mx-3 mt-6 hidden border-t border-line pt-4 text-sm leading-relaxed text-muted lg:block">Southern Province, Sri Lanka</p>
-      </aside>
-      <main className="min-w-0 px-5 py-6 sm:px-9 lg:py-9"><Outlet /></main>
+        </div>)}
+        <Link to="/workspace" className="admin-nav-link lg:hidden"><Icon name="back" className="size-[18px]" /> Marketplace</Link>
+        <button type="button" onClick={() => setConfirmSignOut(true)} className="admin-nav-link lg:hidden"><Icon name="lock" className="size-[18px]" /> Sign out</button>
+      </nav>
+      <div className="admin-sidebar-footer">
+        <span className="admin-avatar" aria-hidden="true">A</span>
+        <span className="min-w-0 flex-1"><strong>Administrator</strong><small>{adminEmail}</small></span>
+        <button type="button" title="Sign out" aria-label="Sign out of admin" onClick={() => setConfirmSignOut(true)}><Icon name="back" className="size-5" /></button>
+      </div>
+    </aside>
+    <div className="min-w-0">
+      <header className="admin-topbar">
+        <h1>{current.id === 'overview' ? 'Dashboard' : current.label}</h1>
+        <div className="hidden items-center gap-2 sm:flex"><Link className="admin-top-link" to="/workspace">Marketplace <Icon name="arrow" className="size-4" /></Link><button type="button" className="admin-top-link lg:hidden" onClick={() => setConfirmSignOut(true)}>Sign out</button></div>
+      </header>
+      <main className="admin-content"><Outlet /></main>
     </div>
+    {confirmSignOut && <SignOutDialog onClose={() => setConfirmSignOut(false)} onConfirm={signOut} />}
   </div>
 }
 
 function Heading({ title, children, back }: { title: string; children: ReactNode; back?: string }) {
-  return <>{back && <Link to={back} className={`${linkButton} mb-4`}><Icon name="back" className="size-4" /> Back to list</Link>}<PageHeading eyebrow="Administrator workspace" title={title}>{children}</PageHeading></>
+  return <>{back && <Link to={back} className={`${linkButton} mb-4`}><Icon name="back" className="size-4" /> Back to list</Link>}<div className="admin-page-heading">{back && <h2>{title}</h2>}<p>{children}</p></div></>
 }
 
 function Filters({ options, active, select, label }: { options: readonly string[]; active: string; select: (value: string) => void; label: string }) {
   return <div className={actions} aria-label={label}>{options.map((item) => <Button key={item} variant={active === item ? 'primary' : 'secondary'} aria-pressed={active === item} onClick={() => select(item)}>{item}</Button>)}</div>
 }
 
-function Feed({ entries, empty = 'No activity in this view.' }: { entries: Activity[]; empty?: string }) {
-  return entries.length ? <ul className="divide-y divide-line">{entries.map((entry) => <li key={entry.id} className="flex min-w-0 flex-wrap justify-between gap-2 py-3">
-    <div className="min-w-0"><p className="text-sm font-bold">{entry.action}</p><p className={`${detailText} wrap-break-word`}>{entry.subject} <span aria-hidden="true">·</span> {entry.who}</p></div>
-    <time className={detailText} dateTime={new Date(entry.at).toISOString()}>{timestamp(entry.at)}</time>
-  </li>)}</ul> : <p className={detailText}>{empty}</p>
-}
-
 function Overview({ data }: { data: AdminData }) {
   const { directory, activity } = useDemo()
-  const verified = directory.filter((entry) => entry.verification === 'Verified').length
   const pending = directory.filter((entry) => entry.verification === 'Under manual review').length
   const cases = data.disputes.filter((entry) => entry.status !== 'Resolved').length
   const published = data.listings.filter((entry) => entry.status === 'Published').length
+  const reported = new Set(data.reports.filter((entry) => !data.moderated[entry.propertyId]).map((entry) => entry.propertyId)).size
   const stats = [
-    { title: 'Users', value: directory.length, desc: 'Marketplace accounts', icon: 'user' },
-    { title: 'Verified users', value: `${directory.length ? Math.round(100 * verified / directory.length) : 0}%`, desc: `${verified} of ${directory.length} accounts`, icon: 'shield' },
-    { title: 'Listings', value: data.listings.length, desc: `${published} currently published`, icon: 'pin' },
-    { title: 'Bookings', value: data.reservations.filter((entry) => !entry.cancelled).length + data.activities.length, desc: 'Non-cancelled stays and experiences', icon: 'check' },
-    { title: 'Open disputes', value: cases, desc: 'Open or in review', icon: 'mail' },
-    { title: 'Pending verifications', value: pending, desc: 'Waiting for a decision', icon: 'lock' },
-  ] as const
-  const queues = [
-    { title: 'Verification review', detail: `${pending} waiting for review`, path: 'verification' },
-    { title: 'Listing moderation', detail: `${new Set(data.reports.filter((entry) => !data.moderated[entry.propertyId]).map((entry) => entry.propertyId)).size} reported listings`, path: 'listings' },
-    { title: 'Disputes & complaints', detail: `${cases} unresolved cases`, path: 'disputes' },
+    { title: 'Accounts', value: directory.length, desc: 'Marketplace accounts' },
+    { title: 'Published listings', value: published, desc: data.listings.length + ' total listings' },
+    { title: 'Bookings', value: data.reservations.filter((entry) => !entry.cancelled).length + data.activities.length, desc: 'Stays and experiences' },
+    { title: 'Open disputes', value: cases, desc: cases ? 'Needs attention' : 'No unresolved cases' },
   ]
-  return <>
-    <Heading title="Platform overview">Manage trust, safety, and marketplace activity across Galle, Matara, and Hambantota.</Heading>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{stats.map((stat) => <article key={stat.title} className={`${panel} flex items-start gap-4`}>
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-icon text-ink"><Icon name={stat.icon} /></span>
-      <div><h2 className="text-sm font-bold">{stat.title}</h2><p className="my-1 text-3xl font-bold tracking-tight">{stat.value}</p><p className={detailText}>{stat.desc}</p></div>
-    </article>)}</div>
-    <div className="mt-5 grid items-start gap-4 xl:grid-cols-[1.4fr_1fr]">
-      <section className={panel}><h2 className={sectionTitle}>Recent activity</h2><Feed entries={activity.slice(0, 5)} /></section>
-      <section className={`${panel} space-y-3`}><h2 className={sectionTitle}>Work queues</h2>{queues.map((queue) => <Link to={`/admin/${queue.path}`} key={queue.path} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 hover:bg-icon"><span><strong className="block text-sm">{queue.title}</strong><span className={detailText}>{queue.detail}</span></span><Icon name="arrow" className="size-4 shrink-0" /></Link>)}</section>
+  const queues = [
+    { title: 'Verification review', detail: pending + ' waiting for review', path: 'verification' },
+    { title: 'Listing moderation', detail: reported + ' reported listings', path: 'listings' },
+    { title: 'Disputes & complaints', detail: cases + ' unresolved cases', path: 'disputes' },
+  ]
+  return <div className="admin-overview">
+    <section aria-label="Platform metrics" className="admin-metrics">
+      {stats.map((stat) => <article key={stat.title} className="admin-metric">
+        <h2>{stat.title}</h2><p className="admin-metric-value">{stat.value}</p><p className="admin-metric-caption">{stat.desc}</p>
+      </article>)}
+    </section>
+    <div className="admin-overview-grid">
+      <section className="admin-panel admin-panel-flush">
+        <div className="admin-panel-header"><h2>Recent activity</h2><Link to="/admin/audit">View audit log <Icon name="arrow" className="size-4" /></Link></div>
+        {activity.length ? <div className="overflow-x-auto"><table className="admin-table">
+          <thead><tr><th>Action</th><th>Subject</th><th>Time</th></tr></thead>
+          <tbody>{activity.slice(0, 6).map((entry) => <tr key={entry.id}>
+            <td><Link to={'/admin/audit/' + encodeURIComponent(entry.id)}>{entry.action}</Link></td>
+            <td className="wrap-break-word">{entry.subject}</td>
+            <td><time dateTime={new Date(entry.at).toISOString()}>{timestamp(entry.at)}</time></td>
+          </tr>)}</tbody>
+        </table></div> : <p className="admin-empty">No activity recorded yet.</p>}
+      </section>
+      <section className="admin-panel admin-panel-flush">
+        <div className="admin-panel-header"><h2>Work queues</h2></div>
+        <div>{queues.map((queue) => <Link key={queue.path} to={'/admin/' + queue.path} className="admin-queue">
+          <span><strong>{queue.title}</strong><small>{queue.detail}</small></span><Icon name="arrow" className="size-4 shrink-0" />
+        </Link>)}</div>
+      </section>
     </div>
-  </>
+  </div>
 }
 
 function IdentityPreview({ selfie, kind }: { selfie?: boolean; kind: string }) {
