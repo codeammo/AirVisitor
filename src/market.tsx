@@ -13,7 +13,7 @@ import { HostDashboard, HostInbox, HostListings, HostReservations } from './host
 import { Discover, TravelIcon } from './traveler-discover'
 import { ExperiencesPage, MessagesPage, PaymentsPage } from './traveler-services'
 import { useTraveler } from './traveler-state'
-import { Button, EmptyState, Icon, Modal, selectStyle, StatusBadge } from './ui'
+import { Icon, selectStyle, StatusBadge } from './ui'
 import { SignOutDialog } from './sign-out-dialog'
 
 const navigation = {
@@ -41,7 +41,6 @@ export function Header({ brand }: { brand: ReactNode }) {
   const traveler = useTraveler()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const [panel, setPanel] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
@@ -112,7 +111,7 @@ export function Header({ brand }: { brand: ReactNode }) {
             {coHosting && demo.mode !== 'Co-host' && <Link to={target} onClick={() => switchMode('Co-host')} className={menuLink}>Switch to co-hosting</Link>}
             {demo.mode === 'Co-host' && <Link to={target} onClick={() => switchMode('Host')} className={menuLink}>Switch to hosting</Link>}
             <label className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm font-bold">Currency<select value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value as 'USD' | 'EUR')} className={selectStyle}><option>USD</option><option>EUR</option></select></label>
-            <button type="button" className={menuLink} aria-haspopup="dialog" onClick={() => { setMenu(false); menuButton.current?.focus(); setPanel(true) }}><Icon name="bell" className="size-4" /> Notifications{unread > 0 && <span className="ml-auto text-muted">{unread} unread</span>}</button>
+            <Link to="/notifications" className={menuLink} onClick={() => setMenu(false)}><Icon name="bell" className="size-4" /> Notifications{unread > 0 && <span className="ml-auto text-muted">{unread} unread</span>}</Link>
             {verified && <Link to="/profile" onClick={() => setMenu(false)} className={menuLink}>Profile and settings</Link>}
             <Link to="/verify" onClick={() => setMenu(false)} className={menuLink}>Identity verification</Link>
             {verified && traveling && <div className="border-t border-line pt-1">{navigation.Traveler.map((item) => <Link key={item.id} to={`/workspace/${item.id}`} className={menuLink} onClick={() => setMenu(false)}>{item.name}</Link>)}</div>}
@@ -123,13 +122,6 @@ export function Header({ brand }: { brand: ReactNode }) {
     </div>
     {!verified && <nav aria-label="Account navigation" className="mx-auto flex w-full max-w-[1600px] px-5 sm:px-9 lg:px-12"><Link to="/verify" className={`${textLink} gap-2 border-b-2 border-accent`}><Icon name="shield" className="size-4" /> Verify identity to get started</Link></nav>}
     {confirmSignOut && <SignOutDialog onClose={() => setConfirmSignOut(false)} onConfirm={() => { setConfirmSignOut(false); demo.signOut(); navigate('/login', { replace: true }) }} />}
-    {panel && <Modal title="Notifications" onClose={() => setPanel(false)}>
-      {waitingInvite ? <div className="space-y-3 rounded-xl border border-line p-4">
-        <StatusBadge status="New invitation" /><p className="font-bold">You’ve been invited to co-host</p><p className="text-sm leading-relaxed text-muted">Review the property and permissions before you accept or decline.</p>
-        <Link to="/workspace/invitations" className={textLink} onClick={() => setPanel(false)}>Review invitations <Icon name="arrow" className="size-4" /></Link>
-      </div> : !verified && <EmptyState title="You’re all caught up">New invitations and updates will show up here.</EmptyState>}
-      {verified && <div className="mt-3 space-y-1">{traveler.notices.slice(0, 3).map((item) => <Link key={item.id} to={item.to} onClick={() => { demo.setMode('Traveler'); setPanel(false) }} className={`${textLink} block rounded-xl border border-line px-3 py-2`}>{item.title}</Link>)}<Link to="/notifications" onClick={() => setPanel(false)} className={`${textLink} gap-2`}>View all notifications <Icon name="arrow" className="size-4" /></Link></div>}
-    </Modal>}
   </header>
 }
 
