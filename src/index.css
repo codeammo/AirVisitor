@@ -361,6 +361,24 @@ h1[tabindex="-1"]:focus, main h1:focus { outline: none; }
   }
 }
 
+.currency-options-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.currency-options-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.currency-modal-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.currency-modal-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 /* Short, consistent transitions keep navigation and controls responsive. */
 html {
   scroll-behavior: smooth;

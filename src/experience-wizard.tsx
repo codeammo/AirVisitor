@@ -8,7 +8,6 @@ import { useTraveler, type ManagedExperience } from './traveler-state'
 import { ErrorState, Field, Icon, Input, selectStyle } from './ui'
 
 const backPath = '/workspace/host-experiences'
-const steps = ['Category', 'Title and description', 'Location', 'Duration and price', 'Cover photo', 'Review']
 const categories = ['Culture', 'Outdoors', 'Wildlife', 'Food & drink', 'Wellness', 'Others']
 const categoryPaths: Record<string, string> = {
   Culture: 'M3 9 12 3l9 6H3Zm2 2v8m5-8v8m4-8v8m5-8v8M3 21h18',
@@ -28,13 +27,17 @@ function ExperienceEditor({ item }: { item?: ManagedExperience }) {
   const [input, setInput] = useState<ExperienceForm>(() => ({
     title: initial?.title ?? '', description: initial?.description ?? '',
     kind: initial?.kind ?? 'Culture', district: initial?.district ?? '',
-    town: initial?.town ?? '', duration: initial?.duration ?? '',
-    usd: initial?.usd ?? 0, max: initial?.max ?? 8, photo: initial?.photo ?? experiences[0].photo,
+    town: initial?.town ?? '', duration: initial?.duration ?? '', ticketing: initial?.ticketing ?? 'paid',
+    usd: initial?.usd ?? 0, max: initial?.max ?? null, photo: initial?.photo ?? experiences[0].photo,
     status: 'Draft',
   }))
   const [step, setStep] = useState(0)
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
+  const steps = ['Category', 'Title and description', 'Location', 'Ticket type', ...(input.ticketing === 'paid' ? ['Ticket price'] : []), 'Duration and capacity', 'Cover photo', 'Review']
+  const durationStep = input.ticketing === 'paid' ? 5 : 4
+  const coverStep = durationStep + 1
+  const reviewStep = coverStep + 1
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const moved = useRef(false)
@@ -60,11 +63,13 @@ function ExperienceEditor({ item }: { item?: ManagedExperience }) {
     reader.onerror = () => { setError('The photo could not be read. Try another file.'); setReading(false) }
     reader.readAsDataURL(file)
   }
-  const prompts = [
+  const prompts: [string, string][] = [
     ['What experience are you hosting?', 'Choose the category that best fits your activity.'],
     ['Give your experience a title', 'Describe what guests will do and what makes the activity special.'],
     ['Where will guests meet?', 'Add the town or meeting area for this experience.'],
-    ['Set the duration and price', 'Tell guests how long it takes and how many people can join.'],
+    ['How will guests book?', 'Choose whether guests can join for free or buy a ticket.'],
+    ...(input.ticketing === 'paid' ? [['Set the ticket price', 'Choose what each guest pays to join.'] as [string, string]] : []),
+    ['Set duration and capacity', 'Tell guests how long it takes and how many people can join.'],
     ['Choose a cover photo', 'Add a photo that gives guests a feel for the experience.'],
     ['Review your experience', 'Check the details before publishing or save your progress as a draft.'],
   ]
@@ -102,21 +107,23 @@ function ExperienceEditor({ item }: { item?: ManagedExperience }) {
                 <Field id="experience-district" label="District"><select id="experience-district" className={`${selectStyle} w-full`} value={input.district} onChange={(event) => change({ district: event.target.value })}><option value="">Select a district</option>{districts.map((district) => <option key={district}>{district}</option>)}</select></Field>
                 <Field id="experience-town" label="Town or meeting area"><Input id="experience-town" maxLength={70} value={input.town} onChange={(event) => change({ town: event.target.value })} placeholder="e.g. Galle Fort" /></Field>
               </div>}
-              {step === 3 && <div className="grid gap-4 sm:grid-cols-2">
+              {step === 3 && <fieldset><legend className="mb-3 text-sm">Ticket type</legend><div className="grid gap-3 sm:grid-cols-2">
+                {([{ value: 'free', title: 'Free', detail: 'Guests can reserve a spot at no cost.' }, { value: 'paid', title: 'Paid tickets', detail: 'Guests buy a ticket to join.' }] as const).map((option) => <button key={option.value} type="button" aria-pressed={input.ticketing === option.value} onClick={() => change({ ticketing: option.value, ...(option.value === 'free' ? { usd: 0 } : {}) })} className={`wizard-choice flex min-h-24 cursor-pointer flex-col items-start justify-center gap-1 rounded-xl border px-4 text-left ${input.ticketing === option.value ? '' : 'border-line hover:border-muted'}`}><span className="text-sm font-semibold">{option.title}</span><span className="text-xs leading-relaxed text-muted">{option.detail}</span></button>)}</div></fieldset>}
+              {step === 4 && input.ticketing === 'paid' && <Field id="experience-price" label="Price per ticket (USD)"><Input id="experience-price" type="number" min=".01" max="100000" step=".01" value={input.usd || ''} onChange={(event) => change({ usd: Number(event.target.value) })} placeholder="e.g. 35" /></Field>}
+              {step === durationStep && <div className="grid gap-4 sm:grid-cols-2">
                 <Field id="experience-duration" label="Duration"><Input id="experience-duration" maxLength={40} value={input.duration} onChange={(event) => change({ duration: event.target.value })} placeholder="e.g. 2 hours" /></Field>
-                <Field id="experience-price" label="Price per person (USD)"><Input id="experience-price" type="number" min=".01" max="100000" step=".01" value={input.usd || ''} onChange={(event) => change({ usd: Number(event.target.value) })} placeholder="e.g. 35" /></Field>
-                <Field id="experience-max" label="Maximum participants"><Input id="experience-max" type="number" min="1" max="30" value={input.max || ''} onChange={(event) => change({ max: Number(event.target.value) })} /></Field>
+                <Field id="experience-max" label="Maximum participants (optional)"><Input id="experience-max" type="number" min="1" max="30" value={input.max ?? ''} placeholder="No limit" onChange={(event) => change({ max: event.target.value ? Number(event.target.value) : null })} /></Field>
               </div>}
-              {step === 4 && <>
+              {step === coverStep && <>
                 <img src={input.photo.src} alt={input.photo.alt} className="aspect-[2/1] w-full rounded-xl object-cover" />
                 <Field id="experience-photo" label="Upload a photo"><Input id="experience-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={reading} className="py-2 text-sm file:mr-3 file:rounded-lg file:bg-icon file:px-3 file:py-1" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = '' }} /></Field>
               </>}
-              {step === 5 && <div className="space-y-4">
+              {step === reviewStep && <div className="space-y-4">
                 <img src={input.photo.src} alt={input.photo.alt} className="aspect-[2/1] w-full rounded-xl object-cover" />
                 <h3 className="text-xl">{input.title || 'Untitled experience'}</h3>
                 <p className="text-sm text-muted">{[input.kind, input.town, input.district, input.duration].filter(Boolean).join(' · ')}</p>
                 <p className="whitespace-pre-wrap text-sm">{input.description || 'No description yet.'}</p>
-                <p className="text-sm">{money(input.usd, currency, 2)} per person · Up to {input.max} participants</p>
+                <p className="text-sm">{input.ticketing === 'free' ? 'Free · Reserve a spot' : `${money(input.usd, currency, 2)} per ticket`} · {input.max === null ? 'No participant limit' : `Up to ${input.max} participants`}</p>
               </div>}
               {error && <ErrorState>{error}</ErrorState>}
             </div>

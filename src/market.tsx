@@ -1,3 +1,37 @@
+import usFlag from 'flag-icons/flags/4x3/us.svg?url'
+import gbFlag from 'flag-icons/flags/4x3/gb.svg?url'
+import deFlag from 'flag-icons/flags/4x3/de.svg?url'
+import nlFlag from 'flag-icons/flags/4x3/nl.svg?url'
+import frFlag from 'flag-icons/flags/4x3/fr.svg?url'
+import esFlag from 'flag-icons/flags/4x3/es.svg?url'
+import arFlag from 'flag-icons/flags/4x3/ar.svg?url'
+import mxFlag from 'flag-icons/flags/4x3/mx.svg?url'
+import itFlag from 'flag-icons/flags/4x3/it.svg?url'
+import ptFlag from 'flag-icons/flags/4x3/pt.svg?url'
+import brFlag from 'flag-icons/flags/4x3/br.svg?url'
+import noFlag from 'flag-icons/flags/4x3/no.svg?url'
+import fiFlag from 'flag-icons/flags/4x3/fi.svg?url'
+import seFlag from 'flag-icons/flags/4x3/se.svg?url'
+import dkFlag from 'flag-icons/flags/4x3/dk.svg?url'
+import czFlag from 'flag-icons/flags/4x3/cz.svg?url'
+import huFlag from 'flag-icons/flags/4x3/hu.svg?url'
+import roFlag from 'flag-icons/flags/4x3/ro.svg?url'
+import jpFlag from 'flag-icons/flags/4x3/jp.svg?url'
+import cnFlag from 'flag-icons/flags/4x3/cn.svg?url'
+import twFlag from 'flag-icons/flags/4x3/tw.svg?url'
+import plFlag from 'flag-icons/flags/4x3/pl.svg?url'
+import grFlag from 'flag-icons/flags/4x3/gr.svg?url'
+import ruFlag from 'flag-icons/flags/4x3/ru.svg?url'
+import trFlag from 'flag-icons/flags/4x3/tr.svg?url'
+import bgFlag from 'flag-icons/flags/4x3/bg.svg?url'
+import saFlag from 'flag-icons/flags/4x3/sa.svg?url'
+import myFlag from 'flag-icons/flags/4x3/my.svg?url'
+import lkFlag from 'flag-icons/flags/4x3/lk.svg?url'
+import inFlag from 'flag-icons/flags/4x3/in.svg?url'
+import idFlag from 'flag-icons/flags/4x3/id.svg?url'
+import krFlag from 'flag-icons/flags/4x3/kr.svg?url'
+import thFlag from 'flag-icons/flags/4x3/th.svg?url'
+import vnFlag from 'flag-icons/flags/4x3/vn.svg?url'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { textLink } from './auth-pages'
@@ -14,12 +48,12 @@ import { HostProperties } from './host-properties'
 import { Discover, TravelIcon } from './traveler-discover'
 import { ExperiencesPage, MessagesPage, PaymentsPage } from './traveler-services'
 import { useTraveler } from './traveler-state'
-import { Icon, LoadingState, selectStyle, StatusBadge } from './ui'
+import { Icon, LoadingState, Modal, StatusBadge } from './ui'
 import { SignOutDialog } from './sign-out-dialog'
 
 const navigation = {
   Traveler: [{ id: 'stays', name: 'Explore stays' }, { id: 'experiences', name: 'Experiences' }, { id: 'wishlist', name: 'Wishlist' }, { id: 'trips', name: 'My bookings' }, { id: 'messages', name: 'Messages' }, { id: 'payments', name: 'Payments' }],
-  Host: [{ id: 'dashboard', name: 'Dashboard' }, { id: 'property-management', name: 'Properties' }, ...managementTools],
+  Host: [{ id: 'dashboard', name: 'Dashboard' }, ...managementTools],
   'Co-host': [{ id: 'dashboard', name: 'Dashboard' }, { id: 'properties', name: 'Shared properties' }, ...managementTools.filter((tool) => tool.id !== 'listings' && tool.id !== 'host-experiences'), { id: 'invitations', name: 'Invitations' }],
 } satisfies Record<Mode, { id: string; name: string }[]>
 
@@ -31,6 +65,136 @@ const mobileTabs = [
   { id: 'profile', label: 'Profile', icon: <Icon name="user" />, matches: /^\/profile$/ },
 ]
 const menuLink = 'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-sm font-bold hover:bg-icon'
+const currencyList = [
+  { code: 'SGD', name: 'Singapore Dollar' },
+  { code: 'HOST', name: "Property's Currency" },
+  { code: 'ARS', name: 'Argentine Peso' },
+  { code: 'AUD', name: 'Australian Dollar' },
+  { code: 'AZN', name: 'Azerbaijani Manat' },
+  { code: 'BHD', name: 'Bahraini Dinar' },
+  { code: 'BRL', name: 'Brazilian Real' },
+  { code: 'CAD', name: 'Canadian Dollar' },
+  { code: 'CLP', name: 'Chilean Peso' },
+  { code: 'CNY', name: 'Chinese Yuan' },
+  { code: 'COP', name: 'Colombian Peso' },
+  { code: 'CZK', name: 'Czech Koruna' },
+  { code: 'DKK', name: 'Danish Krone' },
+  { code: 'EGP', name: 'Egyptian Pound' },
+  { code: 'EUR', name: 'Euro' },
+  { code: 'FJD', name: 'Fijian Dollar' },
+  { code: 'GEL', name: 'Georgian Lari' },
+  { code: 'GBP', name: 'Pound Sterling' },
+  { code: 'HKD', name: 'Hong Kong Dollar' },
+  { code: 'HUF', name: 'Hungarian Forint' },
+  { code: 'ISK', name: 'Icelandic Króna' },
+  { code: 'USD', name: 'U.S. Dollar' },
+] as const
+const suggestedCurrencies = ['AUD', 'CAD', 'EUR', 'GBP', 'USD']
+const languageList = [
+  { code: 'en-US', name: 'English (US)', flag: '🇺🇸' },
+  { code: 'en-GB', name: 'English (UK)', flag: '🇬🇧' },
+  { code: 'de-DE', name: 'Deutsch', flag: '🇩🇪' },
+  { code: 'nl-NL', name: 'Nederlands', flag: '🇳🇱' },
+  { code: 'fr-FR', name: 'Français', flag: '🇫🇷' },
+  { code: 'es-ES', name: 'Español', flag: '🇪🇸' },
+  { code: 'es-AR', name: 'Español (AR)', flag: '🇦🇷' },
+  { code: 'es-MX', name: 'Español (MX)', flag: '🇲🇽' },
+  { code: 'ca-ES', name: 'Català', flag: '🇪🇸' },
+  { code: 'it-IT', name: 'Italiano', flag: '🇮🇹' },
+  { code: 'pt-PT', name: 'Português (PT)', flag: '🇵🇹' },
+  { code: 'pt-BR', name: 'Português (BR)', flag: '🇧🇷' },
+  { code: 'no-NO', name: 'Norsk', flag: '🇳🇴' },
+  { code: 'fi-FI', name: 'Suomi', flag: '🇫🇮' },
+  { code: 'sv-SE', name: 'Svenska', flag: '🇸🇪' },
+  { code: 'da-DK', name: 'Dansk', flag: '🇩🇰' },
+  { code: 'cs-CZ', name: 'Čeština', flag: '🇨🇿' },
+  { code: 'hu-HU', name: 'Magyar', flag: '🇭🇺' },
+  { code: 'ro-RO', name: 'Română', flag: '🇷🇴' },
+  { code: 'ja-JP', name: '日本語', flag: '🇯🇵' },
+  { code: 'zh-CN', name: '简体中文', flag: '🇨🇳' },
+  { code: 'zh-TW', name: '繁體中文', flag: '🇹🇼' },
+  { code: 'pl-PL', name: 'Polski', flag: '🇵🇱' },
+  { code: 'el-GR', name: 'Ελληνικά', flag: '🇬🇷' },
+  { code: 'ru-RU', name: 'Русский', flag: '🇷🇺' },
+  { code: 'tr-TR', name: 'Türkçe', flag: '🇹🇷' },
+  { code: 'bg-BG', name: 'Български', flag: '🇧🇬' },
+  { code: 'ar-SA', name: 'العربية', flag: '🇸🇦' },
+  { code: 'ms-MY', name: 'Bahasa Malaysia', flag: '🇲🇾' },
+  { code: 'si-LK', name: 'සිංහල', flag: '🇱🇰' },
+  { code: 'ta-LK', name: 'தமிழ்', flag: '🇱🇰' },
+  { code: 'hi-IN', name: 'हिन्दी', flag: '🇮🇳' },
+  { code: 'id-ID', name: 'Bahasa Indonesia', flag: '🇮🇩' },
+  { code: 'ko-KR', name: '한국어', flag: '🇰🇷' },
+  { code: 'th-TH', name: 'ไทย', flag: '🇹🇭' },
+  { code: 'vi-VN', name: 'Tiếng Việt', flag: '🇻🇳' },
+] as const
+const suggestedLanguages = ['en-GB', 'ms-MY', 'zh-CN', 'ja-JP', 'zh-TW', 'si-LK', 'ta-LK']
+const flagAssets: Record<string, string> = {
+  us: usFlag, gb: gbFlag, de: deFlag, nl: nlFlag, fr: frFlag, es: esFlag, ar: arFlag, mx: mxFlag,
+  it: itFlag, pt: ptFlag, br: brFlag, no: noFlag, fi: fiFlag, se: seFlag, dk: dkFlag, cz: czFlag,
+  hu: huFlag, ro: roFlag, jp: jpFlag, cn: cnFlag, tw: twFlag, pl: plFlag, gr: grFlag, ru: ruFlag,
+  tr: trFlag, bg: bgFlag, sa: saFlag, my: myFlag, lk: lkFlag, in: inFlag, id: idFlag, kr: krFlag,
+  th: thFlag, vn: vnFlag,
+}
+
+function LanguageSelector() {
+  const [open, setOpen] = useState(false)
+  const [selected, setSelected] = useState('en-US')
+  const language = languageList.find((item) => item.code === selected)!
+  const option = (code: string) => {
+    const item = languageList.find((entry) => entry.code === code)!
+    const active = selected === code
+    return <button key={code} type="button" onClick={() => { setSelected(code); setOpen(false) }} aria-pressed={active}
+      className={`flex min-h-[60px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${active ? 'border-accent bg-icon text-accent' : 'border-transparent hover:border-line hover:bg-icon'}`}>
+      <span className="flex min-w-0 items-center gap-2.5"><img aria-hidden="true" src={flagAssets[item.code.split('-')[1].toLowerCase()]} alt="" className="h-4 w-6 shrink-0 rounded-sm object-cover" /><span className="min-w-0 truncate text-sm font-medium">{item.name}</span></span>
+      {active && <Icon name="check" className="size-4 shrink-0 text-accent" />}
+    </button>
+  }
+  return <>
+    <button type="button" aria-label={`Language, currently ${language.name}`} onClick={() => setOpen(true)}
+      className="inline-flex min-h-11 min-w-14 shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-white px-2.5 text-sm font-semibold text-accent hover:bg-icon sm:px-3">
+      <img aria-hidden="true" src={flagAssets[selected.split('-')[1].toLowerCase()]} alt="" className="h-3.5 w-5 rounded-sm object-cover" />
+      {selected.split('-')[0].toUpperCase()}
+    </button>
+    {open && <Modal title="Select your language" onClose={() => setOpen(false)} className="currency-modal-scroll !max-w-5xl !rounded-2xl !p-5 sm:!p-7">
+      <p className="mb-5 text-sm leading-relaxed text-muted">Choose the language you’d like to use on Air Visitor.</p>
+      <h3 className="mb-2 text-sm font-semibold text-ink">Suggested for you</h3>
+      <div className="mb-5 grid gap-1 sm:grid-cols-2 lg:grid-cols-4">{suggestedLanguages.map(option)}</div>
+      <h3 className="mb-2 text-sm font-semibold text-ink">All languages</h3>
+      <div className="currency-options-scroll grid max-h-[min(48vh,520px)] gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">{languageList.map((item) => option(item.code))}</div>
+    </Modal>}
+  </>
+}
+
+function CurrencySelector({ initial }: { initial: string }) {
+  const [open, setOpen] = useState(false)
+  const [selected, setSelected] = useState(initial)
+  const currency = currencyList.find((item) => item.code === selected)
+  const choose = (code: string) => { setSelected(code); setOpen(false) }
+  const option = (code: string, suggested = false) => {
+    const item = currencyList.find((entry) => entry.code === code)!
+    const active = selected === code
+    return <button key={code} type="button" onClick={() => choose(code)} aria-pressed={active}
+      className={`flex min-h-[68px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${active ? 'border-accent bg-icon text-accent' : 'border-transparent hover:border-line hover:bg-icon'}`}>
+      <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.name}</span><span className="mt-0.5 block text-xs text-muted">{item.code === 'HOST' ? 'Host setting' : item.code}</span></span>
+      {active && <Icon name="check" className="size-4 shrink-0 text-accent" />}
+    </button>
+  }
+  return <>
+    <button type="button" aria-label={`Currency, currently ${currency?.name ?? selected}`} onClick={() => setOpen(true)}
+      className="inline-flex min-h-11 min-w-14 shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-white px-2.5 text-sm font-semibold text-accent hover:bg-icon sm:px-3">
+      {selected}
+    </button>
+    {open && <Modal title="Select your currency" onClose={() => setOpen(false)} className="currency-modal-scroll !max-w-5xl !rounded-2xl !p-5 sm:!p-7">
+      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-muted">Where applicable, prices will be shown in the currency you select. The currency used for payment may differ.</p>
+      <h3 className="mb-2 text-sm font-semibold text-ink">Suggested for you</h3>
+      <div className="mb-5 grid gap-1 sm:grid-cols-2 lg:grid-cols-4">{suggestedCurrencies.map((code) => option(code, true))}</div>
+      <h3 className="mb-2 text-sm font-semibold text-ink">All currencies</h3>
+      <div className="currency-options-scroll grid max-h-[min(48vh,520px)] gap-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">{currencyList.map((item) => option(item.code))}</div>
+    </Modal>}
+  </>
+}
+
 const hostNavIcons = {
   dashboard: 'grid', listings: 'home', calendar: 'calendar', reservations: 'clipboard',
   'host-inbox': 'message', payouts: 'wallet', 'co-hosts': 'users', 'host-experiences': 'compass',
@@ -99,6 +263,8 @@ export function Header({ brand }: { brand: ReactNode }) {
       </nav>}
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-3 lg:col-start-3">
         <Link to={target} onClick={() => switchMode(traveling ? 'Host' : 'Traveler')} aria-label={switchText} title={switchText} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line text-accent hover:bg-icon"><Icon name="switch" className="size-5" /></Link>
+        <LanguageSelector />
+        <CurrencySelector initial={demo.currency} />
         <div className="relative" ref={menuRoot} onKeyDown={(event) => {
           if (event.key === 'Escape' && menu) { event.preventDefault(); setMenu(false); menuButton.current?.focus() }
         }}>
@@ -111,7 +277,6 @@ export function Header({ brand }: { brand: ReactNode }) {
             <div className="space-y-1 border-b border-line px-2.5 py-2"><p className="font-bold">{demo.account.name}</p><p className="break-all text-sm text-muted">{demo.account.email}</p><StatusBadge status={demo.account.verification} /></div>
             {coHosting && demo.mode !== 'Co-host' && <Link to={target} onClick={() => switchMode('Co-host')} className={menuLink}>Switch to co-hosting</Link>}
             {demo.mode === 'Co-host' && <Link to={target} onClick={() => switchMode('Host')} className={menuLink}>Switch to hosting</Link>}
-            <label className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm font-bold">Currency<select value={demo.currency} onChange={(event) => demo.setCurrency(event.target.value as 'USD' | 'EUR')} className={selectStyle}><option>USD</option><option>EUR</option></select></label>
             <Link to="/notifications" className={menuLink} onClick={() => setMenu(false)}><Icon name="bell" className="size-4" /> Notifications{unread > 0 && <span className="ml-auto text-muted">{unread} unread</span>}</Link>
             {verified && <Link to="/profile" onClick={() => setMenu(false)} className={menuLink}>Profile and settings</Link>}
             <Link to="/verify" onClick={() => setMenu(false)} className={menuLink}>Identity verification</Link>

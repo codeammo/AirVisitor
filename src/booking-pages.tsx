@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { StayFacts } from './checkout-pages'
 import { useDemo } from './demo-account'
@@ -48,7 +48,7 @@ export function BookingsPage() {
           const trip = traveler.myTrips.find((entry) => entry.id === reservation.tripId)
           return <article key={reservation.id} className="booking-summary-card booking-experience-card">
             {item && <StayPhoto photo={item.photo} className="booking-summary-photo" />}
-            <div className="booking-summary-content"><div className="flex flex-wrap items-center justify-between gap-3"><p className="booking-summary-location">{item?.kind ?? 'Local experience'}</p><StatusBadge status={reservation.day < today ? 'Completed' : 'Confirmed'} /></div><h2 className="booking-summary-title">{item?.title ?? 'Local experience'}</h2><p className="booking-summary-facts">{dateLabel(reservation.day)} <span aria-hidden="true">·</span> {reservation.guests} {reservation.guests === 1 ? 'participant' : 'participants'} <span aria-hidden="true">·</span> {money(reservation.total, currency, 2)}</p><div className="booking-summary-links">{trip && <Link to={`/bookings/${trip.id}`}>{trip.cancelled ? 'Originally linked to a cancelled stay' : 'View linked stay'}</Link>}{item?.status === 'Published' && <Link className={linkButton} to={`/experiences/${item.id}`}>Experience details <Icon name="arrow" className="size-4" /></Link>}</div></div>
+            <div className="booking-summary-content"><div className="flex flex-wrap items-center justify-between gap-3"><p className="booking-summary-location">{item?.kind ?? 'Local experience'}</p><StatusBadge status={reservation.day < today ? 'Completed' : 'Confirmed'} /></div><h2 className="booking-summary-title">{item?.title ?? 'Local experience'}</h2><p className="booking-summary-facts">{dateLabel(reservation.day)} <span aria-hidden="true">·</span> {reservation.guests} {reservation.guests === 1 ? 'participant' : 'participants'} <span aria-hidden="true">·</span> {item?.ticketing === 'free' ? 'Free' : money(reservation.total, currency, 2)}</p><div className="booking-summary-links">{trip && <Link to={`/bookings/${trip.id}`}>{trip.cancelled ? 'Originally linked to a cancelled stay' : 'View linked stay'}</Link>}{item?.status === 'Published' && <Link className={linkButton} to={`/experiences/${item.id}`} target="_blank" rel="noopener noreferrer">Experience details <Icon name="arrow" className="size-4" /></Link>}</div></div>
           </article>
         })}
         {!groups[tab].length && !activities.length && <EmptyState title={`No ${tab === 'Requests' ? 'booking requests' : `${tab.toLowerCase()} bookings`} yet`}>Your reservations and requests will appear here.</EmptyState>}
@@ -64,6 +64,9 @@ export function BookingDetail() {
   const demo = useDemo()
   const [modal, setModal] = useState<'cancel' | 'report' | null>(null)
   const [error, setError] = useState('')
+  const [reportType, setReportType] = useState('')
+  const [reportFiles, setReportFiles] = useState<File[]>([])
+  const reportFileInput = useRef<HTMLInputElement>(null)
   const trip = traveler.myTrips.find((item) => item.id === id)
   if (!trip) return <TravelerPage title="Booking not found" description="This reservation may have been removed or the link may be out of date." back={{ to: bookingHome, label: 'Back to bookings' }} />
   const property = traveler.propertyById(trip.propertyId)!
@@ -80,13 +83,13 @@ export function BookingDetail() {
       <article className="overflow-hidden rounded-2xl border border-line shadow-sm">
         <StayPhoto photo={property.photos[0]} className="aspect-[2.5]" />
         <div className="space-y-4 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className={sectionTitle}>Stay summary</h2><StatusBadge status={status} /></div><StayFacts stay={trip} /><p className={detailText}>Check-in after 2 p.m. · Check-out by 11 a.m.</p>
-          <div className={actions}><Link to={`/stays/${property.id}`} className={linkButton}>View property</Link><Link to={`/messages/${property.id}`} className={linkButton} onClick={() => traveler.openConversation(property.id)}><Icon name="mail" className="size-4" /> Message {property.host}</Link></div>
+          <div className={actions}><Link to={`/stays/${property.id}`} target="_blank" rel="noopener noreferrer" className={linkButton}>View property</Link><Link to={`/messages/${property.id}`} className={linkButton} onClick={() => traveler.openConversation(property.id)}><Icon name="mail" className="size-4" /> Message {property.host}</Link></div>
         </div>
       </article>
       <div className="space-y-4">
         <section className={`${panel} space-y-4`}><h2 className={sectionTitle}>Payment and cancellation</h2><p className={detailText}>{refundRule(trip.policy ?? property)}</p>
           <dl className="space-y-2 text-sm"><div className="flex justify-between gap-3"><dt>Stay total ({currency})</dt><dd className="font-bold">{money(trip.total, currency, 2)}</dd></div>{trip.cancelled && <div className="flex justify-between gap-3"><dt>Refund</dt><dd className="font-bold">{money(trip.refund ?? 0, currency, 2)}</dd></div>}</dl>
-          <div className={actions}>{payment && <Link className={linkButton} to={`/payments/${payment.id}`}>Payment receipt</Link>}{refundPayment && <Link className={linkButton} to={`/payments/${refundPayment.id}`}>Refund details</Link>}{!trip.cancelled && trip.start >= dateKey() && <Button variant="secondary" onClick={() => setModal('cancel')}>Cancel booking</Button>}<Button variant="secondary" onClick={() => { setError(''); setModal('report') }}>{traveler.complaints[trip.id] ? 'View or update report' : 'Report a problem'}</Button></div>
+          <div className={actions}>{payment && <Link className={linkButton} to={`/payments/${payment.id}`}>Payment receipt</Link>}{refundPayment && <Link className={linkButton} to={`/payments/${refundPayment.id}`}>Refund details</Link>}{!trip.cancelled && trip.start >= dateKey() && <Button variant="secondary" onClick={() => setModal('cancel')}>Cancel booking</Button>}<Button variant="secondary" onClick={() => { setError(''); setReportType(''); setReportFiles([]); setModal('report') }}>{traveler.complaints[trip.id] ? 'View or update report' : 'Report a problem'}</Button></div>
         </section>
         <section className={`${panel} space-y-3`}>
           <h2 className={sectionTitle}>{past && !trip.cancelled ? 'Your review' : 'Local experiences'}</h2>
@@ -103,8 +106,19 @@ export function BookingDetail() {
       {error && <ErrorState>{error}</ErrorState>}
       <div className={actions}><Button variant="secondary" onClick={() => setModal(null)}>Keep booking</Button><Button onClick={() => { if (traveler.cancelTrip(trip.id)) setModal(null); else setError('This booking could not be cancelled. Check its status and payment record.') }}>Confirm cancellation</Button></div>
     </div></Modal>}
-    {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, text); demo.setToast('Your report has been submitted.'); setModal(null) }}>
-      <Field id="problem-report" label="What happened?"><TextArea id="problem-report" name="report" required defaultValue={traveler.complaints[trip.id]} /></Field>{error && <ErrorState>{error}</ErrorState>}<Button type="submit">Save report</Button>
+    {modal === 'report' && <Modal title="Report a problem" onClose={() => setModal(null)}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const text = formValue(new FormData(event.currentTarget), 'report'); if (!reportType) return setError('Choose a report type.'); if (!text) return setError('Describe the problem before submitting.'); traveler.reportProblem(trip.id, reportType, text, reportFiles.map((file) => file.name)); demo.setToast('Your report has been submitted.'); setModal(null) }}>
+      <Field id="problem-type" label="Report type"><select id="problem-type" name="type" required value={reportType} onChange={(event) => { setReportType(event.target.value); setError('') }} className="min-h-[50px] w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink">
+        <option value="">Choose a reason</option><option value="Safety concern">Safety concern</option><option value="Property not as described">Property not as described</option><option value="Cleanliness issue">Cleanliness issue</option><option value="Host or communication issue">Host or communication issue</option><option value="Booking or payment issue">Booking or payment issue</option><option value="Damage or maintenance">Damage or maintenance</option><option value="Other">Other</option>
+      </select></Field>
+      <Field id="problem-report" label="What happened?"><TextArea id="problem-report" name="report" required defaultValue={traveler.complaints[trip.id]} /></Field>
+      <Field id="problem-attachments" label="Attachments (optional)">
+        <input ref={reportFileInput} id="problem-attachments" type="file" multiple accept="image/*,.pdf" className="sr-only" onChange={(event) => { const files = Array.from(event.target.files ?? []); setReportFiles((current) => [...current, ...files]); event.target.value = '' }} />
+        <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" onClick={() => reportFileInput.current?.click()}><Icon name="upload" className="size-4" /> Add files</Button><span className="text-xs text-muted">Photos or PDF · select one or more</span></div>
+        {reportFiles.length > 0 && <ul className="mt-2 space-y-2">{reportFiles.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 rounded-lg bg-icon px-3 py-2 text-sm">
+          <span className="min-w-0 truncate">{file.name}</span><button type="button" className="shrink-0 cursor-pointer text-xs text-muted underline underline-offset-2" onClick={() => setReportFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+        </li>)}</ul>}
+      </Field>
+      {error && <ErrorState>{error}</ErrorState>}<Button type="submit">Submit report</Button>
     </form></Modal>}
   </TravelerPage>
 }
@@ -119,7 +133,7 @@ export function ReviewPage() {
   const submitted = traveler.reviews.some((item) => item.tripId === id)
   const allowed = trip && account?.verification === 'Verified' && !trip.cancelled && trip.end <= dateKey()
   return <TravelerPage title={submitted ? 'Review published' : 'Write a review'} description={submitted ? 'Your review now appears on the property page.' : allowed ? `Share how your stay at ${traveler.propertyById(trip.propertyId)?.name} went.` : account?.verification !== 'Verified' ? 'Verify your identity before publishing a review.' : 'You can only review your own completed stays.'} back={{ to: trip ? `/bookings/${trip.id}` : bookingHome, label: trip ? 'Back to booking' : 'Back to bookings' }}>
-    {submitted && trip ? <Link className={primaryLink} to={`/stays/${trip.propertyId}#reviews`}>View property reviews</Link> : allowed && <form className={`${panel} max-w-2xl space-y-4`} onSubmit={(event) => {
+    {submitted && trip ? <Link className={primaryLink} to={`/stays/${trip.propertyId}#reviews`} target="_blank" rel="noopener noreferrer">View property reviews</Link> : allowed && <form className={`${panel} max-w-2xl space-y-4`} onSubmit={(event) => {
       event.preventDefault()
       if (!traveler.writeReview(trip.id, rating, formValue(new FormData(event.currentTarget), 'review'))) setError('Choose a star rating and enter your review.')
     }}>

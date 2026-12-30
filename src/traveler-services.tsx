@@ -27,7 +27,7 @@ export function MessagesPage() {
         }) : <p className={detailText}>Start a conversation from a property page.</p>}
       </aside>
       {property ? <section className={`${panel} space-y-4`} aria-label={`Conversation with ${property.host}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><h2 className={sectionTitle}>{property.host}</h2><p className={detailText}>{property.name}</p></div><Link className={linkButton} to={`/stays/${property.id}`}>View stay</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><h2 className={sectionTitle}>{property.host}</h2><p className={detailText}>{property.name}</p></div><Link className={linkButton} to={`/stays/${property.id}`} target="_blank" rel="noopener noreferrer">View stay</Link></div>
         <div role="log" aria-label="Chat messages" className="max-h-96 min-h-36 space-y-3 overflow-y-auto rounded-lg p-1">
           {chat.length ? chat.map((item) => <div key={item.id} className={`flex ${item.from === 'you' ? 'justify-end' : ''}`}><div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm ${item.from === 'you' ? 'bg-accent text-on-accent' : 'bg-icon'}`}><p className="font-bold">{item.from === 'you' ? 'You' : property.host}</p><p className="my-1 wrap-break-word whitespace-pre-wrap">{item.text}</p><MessageTime value={item.at} outgoing={item.from === 'you'} /></div></div>) : <p className={detailText}>No messages yet. Say hello to {property.host}.</p>}
         </div>
@@ -163,8 +163,8 @@ export function ExperiencesPage() {
       {listed.map((item) => {
         const href = `/experiences/${item.id}${stay ? `?stay=${stay.id}` : ''}`
         return <article key={item.id} className="overflow-hidden rounded-2xl border border-line shadow-sm">
-          <Link to={href} aria-label={`View ${item.title}`} className="relative block focus-visible:!outline-offset-[-4px]"><StayPhoto photo={item.photo} className="aspect-[1.5] object-[center_48%]" /><span className="absolute top-3 left-3 rounded-full bg-white px-3 py-1.5 text-xs font-bold">{item.kind}</span></Link>
-          <div className="space-y-3 p-4 sm:p-5"><p className={`${detailText} flex items-center gap-2`}><Icon name="pin" className="size-4" />{item.town}, {item.district} · {item.duration}</p><h2 className={sectionTitle}><Link className="hover:underline" to={href}>{item.title}</Link></h2><p className={detailText}>{item.description}</p><div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><p className="text-sm"><strong className="text-base">{money(item.usd, currency)}</strong> / person</p><Link className={linkButton} to={href}>View experience <Icon name="arrow" className="size-4" /></Link></div></div>
+          <Link to={href} target="_blank" rel="noopener noreferrer" aria-label={`View ${item.title} in a new tab`} className="relative block focus-visible:!outline-offset-[-4px]"><StayPhoto photo={item.photo} className="aspect-[1.5] object-[center_48%]" /><span className="absolute top-3 left-3 rounded-full bg-white px-3 py-1.5 text-xs font-bold">{item.kind}</span></Link>
+          <div className="space-y-3 p-4 sm:p-5"><p className={`${detailText} flex items-center gap-2`}><Icon name="pin" className="size-4" />{item.town}, {item.district} · {item.duration}</p><h2 className={sectionTitle}><Link className="hover:underline" to={href} target="_blank" rel="noopener noreferrer">{item.title}</Link></h2><p className={detailText}>{item.description}</p><div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><p className="text-sm">{item.ticketing === 'free' ? <strong className="text-base text-accent">Free</strong> : <><strong className="text-base">{money(item.usd, currency)}</strong> / ticket</>}</p><Link className={linkButton} to={href} target="_blank" rel="noopener noreferrer">View experience <Icon name="arrow" className="size-4" /></Link></div></div>
         </article>
       })}
     </div>
@@ -186,24 +186,30 @@ export function ExperienceDetail({ hostPreview = false }: { hostPreview?: boolea
     ? <TravelerPage title="Experience unavailable" description="This experience isn’t available in your workspace."><Link to="/workspace/host-experiences" className={linkButton}>Back to experiences</Link></TravelerPage>
     : <TravelerPage title="Experience unavailable" description="This experience isn’t accepting new bookings. Existing reservations are still in My bookings."><Link to="/workspace/experiences" className={linkButton}>Browse experiences</Link></TravelerPage>
   const min = trip && trip.start > dateKey() ? trip.start : dateKey()
+  const participantMax = item.max === null ? trip?.guests : Math.min(item.max, trip?.guests ?? Infinity)
   return <TravelerPage title={item.title || 'Untitled experience'} description={`${item.town}, ${item.district} · ${item.duration} · Hosted by ${item.host}`} eyebrow={`${item.kind} · Southern Province`} headerActions={hostPreview ? <ExperienceActions item={item} detail /> : undefined} back={{ to: hostPreview ? '/workspace/host-experiences' : `/workspace/experiences${params.get('stay') ? `?stay=${params.get('stay')}` : ''}`, label: 'Back to experiences' }}>
     <div className="grid items-start gap-5 md:grid-cols-[1.25fr_1fr]">
-      <article className="overflow-hidden rounded-2xl border border-line shadow-sm"><StayPhoto key={item.id} photo={item.photo} className="aspect-[1.4] object-[center_45%]" /><div className="space-y-3 p-5"><h2 className={sectionTitle}>What you’ll do</h2><p className={detailText}>{item.description}</p><p className={detailText}>Small groups · Up to {item.max} participants</p></div></article>
+      <article className="overflow-hidden rounded-2xl border border-line shadow-sm"><StayPhoto key={item.id} photo={item.photo} className="aspect-[1.4] object-[center_45%]" /><div className="space-y-3 p-5"><h2 className={sectionTitle}>What you’ll do</h2><p className={detailText}>{item.description}</p><p className={detailText}>{item.max === null ? 'No participant limit' : `Up to ${item.max} participants`}</p></div></article>
       <form className={`${panel} space-y-4`} onSubmit={(event) => {
         event.preventDefault()
         if (hostPreview) return
         const data = new FormData(event.currentTarget)
         const choice = { experienceId: item.id, day: formValue(data, 'day'), guests: Number(formValue(data, 'guests')), tripId: trip?.id }
         if (!traveler.validExperience(choice)) return setError('Choose a valid date and group size. For a linked stay, the experience must fall within your booking dates.')
+        if (item.ticketing === 'free') {
+          if (!traveler.reserveFreeExperience(choice, currency)) return setError('This spot could not be reserved. Check the date and group size, then try again.')
+          navigate('/workspace/trips')
+          return
+        }
         const checkout = traveler.createDraft(undefined, choice)
         if (checkout) navigate(`/checkout/${checkout}`)
       }}>
         <fieldset disabled={hostPreview} className="space-y-4"><legend className="sr-only">Experience booking</legend>
-        <h2 className={sectionTitle}>Book this experience</h2><p className={detailText}><strong className="text-lg text-ink">{money(item.usd, currency)}</strong> / person</p>
+        <h2 className={sectionTitle}>{item.ticketing === 'free' ? 'Reserve a spot' : 'Book this experience'}</h2><p className={detailText}>{item.ticketing === 'free' ? <strong className="text-lg text-accent">Free</strong> : <><strong className="text-lg text-ink">{money(item.usd, currency)}</strong> / ticket</>}</p>
         <Field id="experience-stay" label="Booking type"><select id="experience-stay" className={`${selectStyle} w-full`} value={trip?.id ?? ''} onChange={(event) => { setLinked(event.target.value); setError('') }}><option value="">Book on its own</option>{upcoming.map((entry) => <option key={entry.id} value={entry.id}>Add to {traveler.propertyById(entry.propertyId)?.name} · {dateLabel(entry.start)}</option>)}</select></Field>
         <Field id="experience-date" label="Date"><Input key={trip?.id ?? 'standalone'} id="experience-date" name="day" type="date" min={min} max={trip?.end} defaultValue={min} required /></Field>
-        <Field id="experience-guests" label="Participants"><Input id="experience-guests" name="guests" type="number" min={1} max={Math.min(item.max, trip?.guests ?? Infinity)} defaultValue={1} required /></Field>
-        {error && <ErrorState>{error}</ErrorState>}<Button type="submit" className="w-full">Continue to checkout <Icon name="arrow" className="size-4" /></Button>
+        <Field id="experience-guests" label="Participants"><Input id="experience-guests" name="guests" type="number" min={1} {...(participantMax === undefined ? {} : { max: participantMax })} defaultValue={1} required /></Field>
+        {error && <ErrorState>{error}</ErrorState>}<Button type="submit" className="w-full">{item.ticketing === 'free' ? 'Reserve a spot' : 'Continue to checkout'} <Icon name="arrow" className="size-4" /></Button>
         </fieldset>
       </form>
     </div>

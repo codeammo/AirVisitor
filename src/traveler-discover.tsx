@@ -51,7 +51,7 @@ export function ListingCard({ property, usd, params = '', selected = false, type
   const change = (step: number) => setIndex((current + step + count) % count)
   return <article className="group relative min-w-0" onMouseEnter={() => onHighlight?.(true)} onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) onHighlight?.(false) }} onFocus={() => onHighlight?.(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onHighlight?.(false) }}>
     <div className={`relative rounded-2xl bg-icon ${selected ? 'ring-2 ring-accent ring-offset-2' : ''}`}>
-      <Link to={href} aria-label={`View ${property.name}`} className="block rounded-2xl"><StayPhoto key={property.photos[current].src} photo={property.photos[current]} className="aspect-square rounded-2xl" /></Link>
+      <Link to={href} target="_blank" rel="noopener noreferrer" aria-label={`View ${property.name} in a new tab`} className="block rounded-2xl"><StayPhoto key={property.photos[current].src} photo={property.photos[current]} className="aspect-square rounded-2xl" /></Link>
       <div className={`absolute top-2 right-2 ${hoverSave ? '[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100' : ''}`}><SaveStay property={property} /></div>
       {count > 1 && <>
         {([-1, 1] as const).map((step) => <button key={step} type="button" aria-label={`${step < 0 ? 'Previous' : 'Next'} photo of ${property.name}`} className={`absolute top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-ink focus-visible:bg-white [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 ${step < 0 ? 'left-1' : 'right-1'}`} onClick={() => change(step)}><span className="grid size-8 place-items-center rounded-full bg-white shadow-sm"><Icon name="chevron" className={`size-4 ${step < 0 ? 'rotate-90' : '-rotate-90'}`} /></span></button>)}
@@ -61,7 +61,7 @@ export function ListingCard({ property, usd, params = '', selected = false, type
     </div>
     <div className="pt-3">
       <div className="flex items-start justify-between gap-2 text-sm font-bold"><span className="min-w-0">{property.town}, {property.district}</span><span className="inline-flex shrink-0 items-center gap-1"><TravelIcon name="star" filled className="size-3.5" /> {propertyRating(property, reviews)}</span></div>
-      <Link className="mt-0.5 flex min-h-11 flex-col justify-center rounded-sm underline-offset-4 hover:underline" to={href}>
+      <Link className="mt-0.5 flex min-h-11 flex-col justify-center rounded-sm underline-offset-4 hover:underline" to={href} target="_blank" rel="noopener noreferrer" aria-label={`View ${property.name} in a new tab`}>
         <h3 className="text-sm leading-snug text-muted">{property.name}</h3>
         <p className="text-sm leading-snug text-muted">{type || (property.whole ? 'Entire property or private rooms' : 'Private or shared room')}</p>
       </Link>
@@ -85,8 +85,8 @@ function Experiences({ standalone = false }: { standalone?: boolean }) {
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="mt-2 text-sm text-muted">Get to know the coast with a local guide.</p><Link to="/workspace/experiences" className={`${linkButton} whitespace-nowrap`}>See all experiences <Icon name="arrow" className="size-4 shrink-0" /></Link></div>
     <div className="mt-5 grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
       {publicExperiences.slice(0, 3).map((item) => <article key={item.id} className="min-w-0">
-        <Link to={`/experiences/${item.id}`} aria-label={item.title} className="block rounded-2xl"><StayPhoto photo={item.photo} className="aspect-[2/1] rounded-2xl" /></Link>
-        <div className="min-w-0 pt-3"><p className="text-sm text-muted">{item.kind} · {item.town}</p><h3 className="mt-1 text-sm font-bold">{item.title}</h3><Link to={`/experiences/${item.id}`} className={`${textLink} underline`}>View experience</Link></div>
+        <Link to={`/experiences/${item.id}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${item.title} in a new tab`} className="block rounded-2xl"><StayPhoto photo={item.photo} className="aspect-[2/1] rounded-2xl" /></Link>
+        <div className="min-w-0 pt-3"><p className="text-sm text-muted">{item.kind} · {item.town}</p><h3 className="mt-1 text-sm font-bold">{item.title}</h3><Link to={`/experiences/${item.id}`} target="_blank" rel="noopener noreferrer" className={`${textLink} underline`}>View experience</Link></div>
       </article>)}
     </div>
   </section>
@@ -263,7 +263,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
         <SouthernMap className="min-h-[360px] lg:h-[calc(100dvh-81px)]" camera={camera} onCamera={setCamera} pins={filtered.map(({ property, usd }) => ({ ...property, label: money(usd, demo.currency), caption: `${property.name}, ${money(usd, demo.currency)} per night` }))} selected={pin} highlighted={highlight} onSelect={(id) => { setHighlight(''); setPin(id) }} />
         {shownPin && <div className="absolute inset-x-3 bottom-16 flex flex-wrap items-center justify-between gap-x-2 rounded-xl border border-line bg-white px-4 py-1 shadow-sm">
           <p className="text-sm font-bold">{shownPin.property.name}</p>
-          <Link className={`${textLink} underline`} to={`/stays/${shownPin.property.id}?${params.toString()}`}>View stay <Icon name="arrow" className="ml-2 size-4" /></Link>
+          <Link className={`${textLink} underline`} to={`/stays/${shownPin.property.id}?${params.toString()}`} target="_blank" rel="noopener noreferrer">View stay <Icon name="arrow" className="ml-2 size-4" /></Link>
         </div>}
         {outside ? <div className="mt-3 lg:hidden">{results}</div> : visible.length === 0 && <p role="status" className="mt-3 text-sm text-muted">No stays in this map area. Zoom out or change your filters.</p>}
       </section>
