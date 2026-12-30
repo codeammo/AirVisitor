@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useDemo, type Mode } from './demo-account'
-import { Button, ErrorState, Field, Icon, Input, Password } from './ui'
+import { Button, ErrorState, Field, Icon, Input, LoadingState, Password } from './ui'
 import { minimumPasswordLength } from './account-rules'
 
 export const textLink = 'inline-flex min-h-11 items-center rounded-md text-sm font-bold text-ink underline-offset-4 hover:underline focus-visible:underline'
@@ -26,28 +26,39 @@ export function Login() {
   const location = useLocation()
   const [role, setRole] = useState<Mode>('Traveler')
   const [error, setError] = useState('')
-  if (demo.account) return <Navigate replace to={demo.account.verification === 'Verified' ? '/workspace' : '/verify'} />
+  const [pending, setPending] = useState(false)
+  if (demo.authLoading) return <LoadingState>Checking your account…</LoadingState>
+  const requested = (location.state as { returnTo?: string } | null)?.returnTo
+  const safeReturnTo = requested && /^\/(?!\/|\\)/.test(requested) && !/^\/(login|session-expired|account-unavailable)(?:[/?#]|$)/.test(requested) ? requested : null
+  if (demo.account) return <Navigate replace to={demo.account.verification === 'Verified' ? safeReturnTo ?? (demo.mode === 'Host' ? '/workspace' : '/workspace/stays') : '/verify'} />
 
-  function signIn(email: string, password: string) {
-    const account = demo.signIn(email, password, role)
-    if (!account) {
-      setError('The email or password is incorrect. Please try again.')
-      return
+  async function signIn(email: string, password: string) {
+    setPending(true)
+    setError('')
+    try {
+      const account = await demo.signIn(email, password, role)
+      if (!account) {
+        setError('The email or password is incorrect. Please try again.')
+        return
+      }
+      if (account.status && account.status !== 'Active') {
+        navigate('/account-unavailable', { replace: true, state: { status: account.status } })
+        return
+      }
+      const returnTo = safeReturnTo ?? (role === 'Traveler' ? '/workspace/stays' : '/workspace')
+      const showHomeLoader = account.verification === 'Verified' && role === 'Traveler' && /^\/workspace\/stays(?:[?#]|$)/.test(returnTo)
+      navigate(account.verification === 'Verified' ? returnTo : '/verify', { replace: true, state: showHomeLoader ? { showHomeLoader: true } : undefined })
+    } catch {
+      setError('We couldn’t connect to sign in. Please try again.')
+    } finally {
+      setPending(false)
     }
-    if (account.status && account.status !== 'Active') {
-      navigate('/account-unavailable', { replace: true, state: { status: account.status } })
-      return
-    }
-    const requested = (location.state as { returnTo?: string } | null)?.returnTo
-    const returnTo = requested && /^\/(?!\/|\\)/.test(requested) && !/^\/(login|session-expired|account-unavailable)(?:[/?#]|$)/.test(requested) ? requested : role === 'Traveler' ? '/workspace/stays' : '/workspace'
-    const showHomeLoader = account.verification === 'Verified' && role === 'Traveler' && /^\/workspace\/stays(?:[?#]|$)/.test(returnTo)
-    navigate(account.verification === 'Verified' ? returnTo : '/verify', { replace: true, state: showHomeLoader ? { showHomeLoader: true } : undefined })
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    signIn(value(data, 'email'), value(data, 'password'))
+    void signIn(value(data, 'email'), value(data, 'password'))
   }
 
   return <>
@@ -68,7 +79,7 @@ export function Login() {
         <div className="flex justify-end"><Link className={textLink} to="/forgot-password">Forgot password?</Link></div>
       </div>
       {error && <p role="alert" className="flex items-start gap-2 text-sm leading-relaxed text-red-700"><Icon name="info" className="mt-0.5 size-4 shrink-0" /><span>{error}</span></p>}
-      <Button type="submit" className="relative -mt-2 min-h-13 w-full !text-base">Sign In <Icon name="arrow" className="absolute right-4 size-[19px]" /></Button>
+      <Button type="submit" disabled={pending} className="relative -mt-2 min-h-13 w-full !text-base">{pending ? 'Signing in…' : 'Sign In'} <Icon name="arrow" className="absolute right-4 size-[19px]" /></Button>
     </form>
     <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">New to Air Visitor? <Link className={`${textLink} underline`} to="/sign-up">Create account</Link></p>
   </>
@@ -78,9 +89,11 @@ export function SignUp() {
   const demo = useDemo()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  if (demo.authLoading) return <LoadingState>Checking your account…</LoadingState>
   if (demo.account) return <Navigate replace to="/verify" />
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const name = value(data, 'name').trim()
@@ -88,21 +101,29 @@ export function SignUp() {
     const password = value(data, 'password')
     if (!name || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15) return setError('Enter your name and a valid mobile number.')
     if (password !== value(data, 'confirm')) return setError('The passwords don’t match.')
-    const problem = demo.register(name, value(data, 'email'), phone, password)
-    if (problem) return setError(problem)
-    navigate('/verify', { replace: true })
+    setPending(true)
+    setError('')
+    try {
+      const problem = await demo.register(name, value(data, 'email'), phone, password)
+      if (problem) { setError(problem); return }
+      navigate('/verify', { replace: true })
+    } catch {
+      setError('We couldn’t create your account. Please try again.')
+    } finally {
+      setPending(false)
+    }
   }
 
   return <>
     <PageHeading eyebrow="One account, every mode" title="Create account">Create your account to explore stays or host in Sri Lanka’s south.</PageHeading>
-    <form onSubmit={submit} className="space-y-3.5">
+    <form onSubmit={(event) => { event.preventDefault(); void submit(event) }} className="space-y-3.5">
       <Field id="name" label="Full name" icon="user"><Input id="name" name="name" placeholder="Sam Perera" autoComplete="off" className="pl-11" required /></Field>
       <Email />
       <Field id="phone" label="Mobile number" icon="phone"><Input id="phone" name="phone" type="tel" placeholder="+94 77 000 0102" autoComplete="off" className="pl-11" required /></Field>
       <Password minLength={minimumPasswordLength} placeholder="At least 8 characters" />
       <Password name="confirm" label="Confirm password" placeholder="Re-enter your password" minLength={minimumPasswordLength} />
       {error && <ErrorState>{error}</ErrorState>}
-      <Button type="submit" className="min-h-13 w-full">Create account <Icon name="arrow" className="size-[18px]" /></Button>
+      <Button type="submit" disabled={pending} className="min-h-13 w-full">{pending ? 'Creating account…' : 'Create account'} <Icon name="arrow" className="size-[18px]" /></Button>
     </form>
     <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted">Already have an account? <Link className={`${textLink} underline`} to="/login">Sign in</Link></p>
   </>

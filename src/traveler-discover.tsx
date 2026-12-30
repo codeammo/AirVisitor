@@ -5,7 +5,7 @@ import { useDemo } from './demo-account'
 import SouthernMap, { fullMap, inView } from './southern-map'
 import { districts, listingTypes, money, offers, propertyRating, type Photo, type Property } from './traveler-data'
 import { useTraveler } from './traveler-state'
-import { Button, EmptyState, Field, Icon, Input, selectStyle } from './ui'
+import { Button, EmptyState, Field, Icon, Input, LoadingState, selectStyle } from './ui'
 
 export const travelerWidth = 'mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 sm:px-9 lg:px-12'
 export const linkButton = `${textLink} justify-center gap-2 rounded-xl border border-line bg-white px-4 no-underline hover:bg-icon hover:no-underline`
@@ -274,8 +274,10 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
 }
 
 export function TravelerGate({ children, shared = false }: { children: ReactNode; shared?: boolean }) {
-  const { account, mode } = useDemo()
-  if (!account) return <Navigate replace to="/login" />
+  const { account, authLoading, mode } = useDemo()
+  const location = useLocation()
+  if (authLoading) return <LoadingState>Restoring your session…</LoadingState>
+  if (!account) return <Navigate replace to="/login" state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} />
   if (account.verification !== 'Verified') return <Navigate replace to="/verify" />
   if (!shared && mode !== 'Traveler') return <Navigate replace to="/workspace" />
   return children

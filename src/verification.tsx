@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { PageHeading, textLink } from './auth-pages'
 import { useDemo } from './demo-account'
 import { Button, Field, Icon, Input, LoadingState, selectStyle, StatusBadge } from './ui'
@@ -8,6 +8,7 @@ import { identityDocumentIssue, identitySelfieIssue, validOtpEntry } from './rev
 const steps = ['Document', 'Mobile OTP', 'Selfie', 'Status']
 export default function Verification() {
   const demo = useDemo()
+  const location = useLocation()
   const [step, setStep] = useState(0)
   const [document, setDocument] = useState('NIC')
   const [otpSent, setOtpSent] = useState(false)
@@ -29,7 +30,8 @@ export default function Verification() {
     const timer = window.setTimeout(() => setNow(Date.now()), 1000)
     return () => window.clearTimeout(timer)
   }, [now, resendAt])
-  if (!demo.account) return <Navigate replace to="/login" />
+  if (demo.authLoading) return <LoadingState>Restoring your session…</LoadingState>
+  if (!demo.account) return <Navigate replace to="/login" state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} />
   const mobile = demo.account.phone.replace(/\D/g, '').slice(-4)
 
   function proceed(next: number) {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { neatEmail, phoneKey, registrationError, validPassword, validPhone } from './account-rules'
 import { canDecideVerification, canStartVerification, verificationAccess } from './review-rules'
 export { neatEmail } from './account-rules'
@@ -9,7 +9,7 @@ export type VerificationStatus = 'Not started' | 'Checking' | Outcome
 type Currency = 'USD' | 'EUR'
 export type AccountStatus = 'Active' | 'Suspended' | 'Deactivated'
 type ReviewCase = { kind: string; flag: string; match: string; at: number; reason?: string; decisionAt?: number }
-type Account = { name: string; email: string; phone: string; password: string; verification: VerificationStatus; currency?: Currency; deletionRequested?: boolean; deletionRequestedAt?: number; deletionReviewedAt?: number; status?: AccountStatus; reviewCase?: ReviewCase }
+type Account = { name: string; email: string; phone: string; password?: string; verification: VerificationStatus; currency?: Currency; deletionRequested?: boolean; deletionRequestedAt?: number; deletionReviewedAt?: number; status?: AccountStatus; reviewCase?: ReviewCase }
 type Activity = { id: string; who: string; action: string; subject: string; at: number; admin: boolean }
 export const sampleEmail = 'demo@airvisitor.example'
 export const samplePassword = 'SouthernDemo1'
@@ -24,6 +24,8 @@ const demoAccounts = (): Account[] => [seed, { ...seed, name: 'Maya Silva', emai
 function useDemoState() {
   const [accounts, setAccounts] = useState<Account[]>(demoAccounts)
   const [activeEmail, setActiveEmail] = useState('')
+  const [remoteAccount, setRemoteAccount] = useState<Account | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
   const [admin, setAdmin] = useState(false)
   const [mode, setModeState] = useState<Mode>('Traveler')
   const [search, setSearch] = useState('')
@@ -36,9 +38,35 @@ function useDemoState() {
     { id: 'seed-l', who: sampleEmail, action: 'Listing published', subject: 'Mirissa Garden Loft', at: Date.now() - 86400000, admin: false },
     { id: 'seed-a', who: adminEmail, action: 'Verification approved', subject: 'maya@airvisitor.example · Identity confirmed', at: Date.now() - 172800000, admin: true },
   ])
-  const account = accounts.find((entry) => entry.email === activeEmail && (!entry.status || entry.status === 'Active'))
+  const account = remoteAccount ?? accounts.find((entry) => entry.email === activeEmail && (!entry.status || entry.status === 'Active'))
+  useEffect(() => {
+    let active = true
+    fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then(async (response) => response.ok ? response.json() : { authenticated: false })
+      .then((result: { authenticated?: boolean; user?: Account & { mode?: Mode } }) => {
+        if (!active || !result.authenticated || !result.user) return
+        setRemoteAccount(result.user)
+        setActiveEmail(result.user.email)
+        setModeState(result.user.mode === 'Host' ? 'Host' : 'Traveler')
+      })
+      .catch(() => undefined)
+      .finally(() => { if (active) setAuthLoading(false) })
+    return () => { active = false }
+  }, [])
   function setMode(next: Mode) {
     if (next !== 'Traveler' && (!account || verificationAccess(account.verification, account.status ?? 'Active') !== 'allowed')) return
+    if (remoteAccount && next !== 'Co-host') {
+      fetch('/api/auth/mode', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: next }),
+      }).then((response) => {
+        if (!response.ok) throw new Error('Mode switch failed')
+        setModeState(next)
+      }).catch(() => setToast('We couldn’t switch modes. Please try again.'))
+      return
+    }
     setModeState(next)
   }
   function record(action: string, subject: string, asAdmin = false, actor = activeEmail) {
@@ -78,37 +106,60 @@ function useDemoState() {
     return true
   }
 
-  function signIn(email: string, password: string, startingMode: Mode) {
-    const match = accounts.find((entry) => entry.email === neatEmail(email) && entry.password === password)
-    if (!match) return false
-    if (match.status && match.status !== 'Active') return match
-    setModeState(match.verification === 'Verified' ? startingMode : 'Traveler')
-    setActiveEmail(match.email)
-    return match
+  async function signIn(email: string, password: string, startingMode: Mode): Promise<Account | false> {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: neatEmail(email), password, mode: startingMode }),
+    })
+    const result = await response.json().catch(() => ({})) as { error?: string; status?: string; user?: Account }
+    if (response.status === 401) return false
+    if (response.status === 403 && result.error === 'account_unavailable') {
+      const status: AccountStatus = result.status === 'SUSPENDED' ? 'Suspended' : 'Deactivated'
+      return { name: '', email: neatEmail(email), phone: '', verification: 'Not started', status }
+    }
+    if (!response.ok || !result.user) throw new Error('Authentication service unavailable')
+    setRemoteAccount(result.user)
+    setActiveEmail(result.user.email)
+    setModeState(result.user.verification === 'Verified' && startingMode === 'Host' ? 'Host' : 'Traveler')
+    return result.user
   }
 
-  function register(name: string, email: string, phone: string, password: string) {
-    const error = registrationError({ name, email, phone, password }, accounts, adminEmail)
+  async function register(name: string, email: string, phone: string, password: string): Promise<string> {
+    const error = registrationError({ name, email, phone, password }, [], adminEmail)
     if (error) return error
-    setAccounts((items) => [...items, { name: name.trim(), email: neatEmail(email), phone: phone.trim(), password, verification: 'Not started' }])
-    setActiveEmail(neatEmail(email))
-    setMode('Traveler')
-    record('Account registered', name, false, neatEmail(email))
+    const response = await fetch('/api/auth/register', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim(), email: neatEmail(email), phone: phone.trim(), password }),
+    })
+    const result = await response.json().catch(() => ({})) as { error?: string; user?: Account }
+    if (response.status === 409) return 'An account already exists with this email or mobile number. Sign in or reset your password instead.'
+    if (!response.ok || !result.user) return 'We couldn’t create your account. Check your details and try again.'
+    setRemoteAccount(result.user)
+    setActiveEmail(result.user.email)
+    setModeState('Traveler')
     return ''
   }
 
-  function signOut() {
+  async function signOut() {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined)
     setActiveEmail('')
+    setRemoteAccount(null)
     setSearch('')
     setResetEmail('')
-    setMode('Traveler')
+    setModeState('Traveler')
     setToast('You’ve been signed out.')
   }
 
   const expireSession = useCallback(() => {
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined)
     setActiveEmail('')
+    setRemoteAccount(null)
     setSearch('')
-    setMode('Traveler')
+    setModeState('Traveler')
     setResetEmail('')
   }, [])
 
@@ -145,6 +196,7 @@ function useDemoState() {
   }
 
   function updateAccount(changes: Partial<Account>) {
+    setRemoteAccount((entry) => entry ? { ...entry, ...changes } : entry)
     setAccounts((items) => items.map((entry) => entry.email === activeEmail ? { ...entry, ...changes } : entry))
   }
   function updateProfile(name: string, phone: string) {
@@ -157,7 +209,7 @@ function useDemoState() {
     updateAccount({ password })
     return true
   }
-  return { account, admin, enterAdmin, exitAdmin, manageAccount, reviewDeletion, decideVerification, record, expireSession,
+  return { account, authLoading, admin, enterAdmin, exitAdmin, manageAccount, reviewDeletion, decideVerification, record, expireSession,
     directory: admin ? accounts.map(({ password: _password, ...entry }) => entry) : [], activity: admin ? activity : [],
     mode, setMode, currency: account?.currency ?? 'USD' as Currency, setCurrency: (currency: Currency) => updateAccount({ currency }), search, setSearch, resetEmail, resetExpiresAt, toast, setToast, signIn, register, signOut, requestReset, completeReset, review, resubmit, updateProfile, changePassword,
     requestDeletion: () => { updateAccount({ deletionRequested: true, deletionRequestedAt: Date.now(), deletionReviewedAt: undefined }); record('Deletion requested', activeEmail) } }

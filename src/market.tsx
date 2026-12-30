@@ -10,15 +10,16 @@ import { CoHosts, HostExperiences, Invitations, NoPermission } from './host-mana
 import { Payouts } from './host-payouts'
 import { managementTools } from './host-operations'
 import { HostDashboard, HostInbox, HostListings, HostReservations } from './host-workspace'
+import { HostProperties } from './host-properties'
 import { Discover, TravelIcon } from './traveler-discover'
 import { ExperiencesPage, MessagesPage, PaymentsPage } from './traveler-services'
 import { useTraveler } from './traveler-state'
-import { Icon, selectStyle, StatusBadge } from './ui'
+import { Icon, LoadingState, selectStyle, StatusBadge } from './ui'
 import { SignOutDialog } from './sign-out-dialog'
 
 const navigation = {
   Traveler: [{ id: 'stays', name: 'Explore stays' }, { id: 'experiences', name: 'Experiences' }, { id: 'wishlist', name: 'Wishlist' }, { id: 'trips', name: 'My bookings' }, { id: 'messages', name: 'Messages' }, { id: 'payments', name: 'Payments' }],
-  Host: [{ id: 'dashboard', name: 'Dashboard' }, ...managementTools],
+  Host: [{ id: 'dashboard', name: 'Dashboard' }, { id: 'property-management', name: 'Properties' }, ...managementTools],
   'Co-host': [{ id: 'dashboard', name: 'Dashboard' }, { id: 'properties', name: 'Shared properties' }, ...managementTools.filter((tool) => tool.id !== 'listings' && tool.id !== 'host-experiences'), { id: 'invitations', name: 'Invitations' }],
 } satisfies Record<Mode, { id: string; name: string }[]>
 
@@ -33,7 +34,7 @@ const menuLink = 'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded
 const hostNavIcons = {
   dashboard: 'grid', listings: 'home', calendar: 'calendar', reservations: 'clipboard',
   'host-inbox': 'message', payouts: 'wallet', 'co-hosts': 'users', 'host-experiences': 'compass',
-  properties: 'home', invitations: 'mail',
+  properties: 'home', 'property-management': 'home', invitations: 'mail',
 } as const
 
 export function Header({ brand }: { brand: ReactNode }) {
@@ -140,9 +141,11 @@ export function MobileTabs() {
 export function Workspace() {
   const demo = useDemo()
   const traveler = useTraveler()
+  const location = useLocation()
   const { section } = useParams()
   const [params] = useSearchParams()
-  if (!demo.account) return <Navigate replace to="/login" />
+  if (demo.authLoading) return <main className="mx-auto flex w-full max-w-[1440px] flex-1 items-start px-5 py-8 sm:px-9 lg:px-12"><div className="w-full max-w-xl"><LoadingState>Restoring your session…</LoadingState></div></main>
+  if (!demo.account) return <Navigate replace to="/login" state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} />
   if (section === 'invitations') return <Invitations />
   if (demo.account.verification !== 'Verified') return <Navigate replace to="/verify" />
   if (demo.mode === 'Co-host' && !traveler.incomingInvites.some((invite) => invite.status === 'Accepted')) return <NoPermission />
@@ -168,6 +171,7 @@ export function Workspace() {
   if (active.id === 'messages') return <MessagesPage />
   if (active.id === 'payments') return <PaymentsPage />
   if (active.id === 'listings' || active.id === 'properties') return <HostListings key={active.id} />
+  if (active.id === 'property-management') return <HostProperties />
   if (active.id === 'calendar') return <HostCalendar />
   if (active.id === 'reservations') return <HostReservations />
   if (active.id === 'host-inbox') return <HostInbox />

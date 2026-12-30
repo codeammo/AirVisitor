@@ -59,7 +59,7 @@ export function HostListings() {
   return <TravelerPage title={shared ? 'Shared properties' : 'My listings'} description={shared ? 'The properties you can help manage through an accepted invitation.' : 'Manage your properties, linked rooms, and listing status.'} eyebrow={`${mode} workspace`}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
       <div className={actions} aria-label="Filter listings">{(shared ? ['All'] : ['All', 'Published', 'Hidden', 'Draft', 'Removed']).map((status) => <Button key={status} className="!rounded-full" variant={status === filter ? 'primary' : 'secondary'} aria-pressed={filter === status} onClick={() => setFilter(status)}>{status} <span className="text-xs">({managed.filter((item) => status === 'All' || item.status === status).length})</span></Button>)}</div>
-      {!shared && <Link to={newListingPath} className={primaryLink}>Create listing <Icon name="arrow" className="size-4" /></Link>}
+      {!shared && <div className={actions}><Link to="/workspace/property-management" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">Manage properties</Link><Link to={newListingPath} className={primaryLink}>Create listing <Icon name="arrow" className="size-4" /></Link></div>}
     </div>
     {visible.length ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{visible.map((listing) => {
       const property = propertyById(listing.id)
