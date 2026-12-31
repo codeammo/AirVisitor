@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import BrandMark from './brand-mark'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useDemo } from './demo-account'
 import { ExperienceActions } from './experience-actions'
-import { dateKey, dateLabel, districts, money } from './traveler-data'
+import { dateKey, dateLabel, districts, money, nightsBetween, selectionInfo } from './traveler-data'
 import { linkButton, StayPhoto } from './traveler-discover'
 import { actions, detailText, formValue, MessageTime, panel, primaryLink, sectionTitle, TextArea, timestamp, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
@@ -63,25 +64,67 @@ export function PaymentDetail() {
   const payment = traveler.transactions.find((item) => item.id === id)
   if (!payment) return <TravelerPage title="Payment not found" description="This payment is unavailable or the link may have changed." back={{ to: '/workspace/payments', label: 'Payment history' }} />
   const amount = (value: number) => `${money(value, payment.currency, 2)} ${payment.currency}`
-  return <TravelerPage title={payment.status === 'Refunded' ? 'Refund details' : 'Payment details'} description={payment.title} eyebrow="Payment history" back={{ to: '/workspace/payments', label: 'Payment history' }}>
-    <section className={`${panel} max-w-2xl space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={sectionTitle}>{payment.status === 'Succeeded' ? 'Receipt' : 'Transaction'}</h2><StatusBadge status={payment.status} /></div>
-      <dl className="space-y-3 text-sm">
-        <div className="flex justify-between gap-4"><dt className="text-muted">Date</dt><dd>{timestamp(payment.at)}</dd></div>
-        <div className="flex justify-between gap-4"><dt className="text-muted">Reference</dt><dd className="break-all text-right">{payment.id}</dd></div>
-        {payment.subtotal !== undefined && <div className="flex justify-between gap-4"><dt className="text-muted">Subtotal</dt><dd>{amount(payment.subtotal)}</dd></div>}
-        {payment.fee !== undefined && <div className="flex justify-between gap-4"><dt className="text-muted">Service fee</dt><dd>{amount(payment.fee)}</dd></div>}
-        <div className="flex justify-between gap-4 border-t border-line pt-3 font-semibold"><dt>{payment.status === 'Refunded' ? 'Refund amount' : 'Total'}</dt><dd>{amount(payment.total)}</dd></div>
-      </dl>
-      {payment.status === 'Failed' && <p className={detailText}>This payment did not complete. Return to checkout to retry if your reservation is still available.</p>}
-      {payment.status === 'Pending' && <p className={detailText}>Your payment is still processing. Check checkout for its latest status.</p>}
-      {payment.status === 'Refunded' && <p className={detailText}>The refund has been recorded for this booking.</p>}
-      <div className={actions}>
+  const trip = traveler.myTrips.find((item) => item.id === payment.bookingId || item.id === payment.id)
+  const draft = traveler.drafts.find((item) => item.id === payment.checkoutId)
+  const stay = trip ?? draft?.stay
+  const property = stay ? traveler.propertyById(stay.propertyId) : undefined
+  const experienceChoice = draft?.experience
+  const experience = experienceChoice ? traveler.experienceById(experienceChoice.experienceId) : undefined
+  const unitName = property && stay ? selectionInfo(property, stay.selection).name : ''
+  const receiptNumber = `AV-${payment.id.slice(0, 8).toUpperCase()}`
+  const title = payment.status === 'Refunded' ? 'Refund details' : payment.status === 'Succeeded' ? 'Payment receipt' : 'Payment details'
+  const priceSubtotal = payment.subtotal ?? Math.max(0, payment.total - (payment.fee ?? 0))
+  return <TravelerPage title={title} description={payment.title || 'Air Visitor booking'} eyebrow="Payment history" back={{ to: '/workspace/payments', label: 'Payment history' }} headerActions={
+    <Button variant="secondary" className="receipt-no-print" onClick={() => window.print()}><Icon name="printer" className="size-4" /> Print receipt</Button>
+  }>
+    <article className="receipt-print-area mx-auto max-w-4xl overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-5 sm:px-8">
+        <div className="flex items-center gap-3"><BrandMark /><div><p className="text-lg font-semibold tracking-tight text-accent">Air Visitor</p><p className="text-xs text-muted">Southern Sri Lanka stays & experiences</p></div></div>
+        <div className="text-left sm:text-right"><p className="text-sm font-semibold text-accent">{payment.status === 'Refunded' ? 'Refund record' : 'Payment receipt'}</p><p className="mt-1 text-xs text-muted">Receipt no. <span className="font-medium text-ink">{receiptNumber}</span></p><p className="mt-0.5 text-xs text-muted">Payment ref. <span className="font-medium text-ink">{payment.id}</span></p></div>
+      </header>
+
+      <section className="receipt-section border-b border-line px-5 py-5 sm:px-8" aria-label="Booking details">
+        <div className="flex flex-wrap items-start gap-4">
+          {property && <StayPhoto photo={property.photos[0]} className="h-24 !w-32 shrink-0 rounded-xl sm:h-28 sm:!w-40" />}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold tracking-tight text-accent">{property?.name ?? experience?.title ?? payment.title ?? 'Air Visitor booking'}</h2><StatusBadge status={payment.status} /></div>
+            {property && <p className="mt-1 text-sm text-muted">{property.town}, {property.district}, Sri Lanka</p>}
+            {experience && <p className="mt-1 text-sm text-muted">Experience · {experience.town}, {experience.district}</p>}
+            {(trip?.id || payment.bookingId) && <p className="mt-2 text-xs text-muted">Booking reference <span className="font-medium text-ink">{trip?.id ?? payment.bookingId}</span></p>}
+          </div>
+        </div>
+        {stay && <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-icon/60 p-4 text-sm sm:grid-cols-4">
+          <div><dt className="text-xs text-muted">Check-in</dt><dd className="mt-1 font-semibold">{dateLabel(stay.start)}</dd><dd className="text-xs text-muted">After 2:00 PM</dd></div>
+          <div><dt className="text-xs text-muted">Check-out</dt><dd className="mt-1 font-semibold">{dateLabel(stay.end)}</dd><dd className="text-xs text-muted">By 11:00 AM</dd></div>
+          <div><dt className="text-xs text-muted">Guests</dt><dd className="mt-1 font-semibold">{stay.guests} {stay.guests === 1 ? 'guest' : 'guests'}</dd><dd className="text-xs text-muted">{stay.selection.length} {stay.selection.length === 1 ? 'unit' : 'units'}</dd></div>
+          <div><dt className="text-xs text-muted">Stay length</dt><dd className="mt-1 font-semibold">{nightsBetween(stay.start, stay.end)} {nightsBetween(stay.start, stay.end) === 1 ? 'night' : 'nights'}</dd><dd className="truncate text-xs text-muted" title={unitName}>{unitName}</dd></div>
+        </dl>}
+        {experienceChoice && <p className="mt-4 text-sm text-muted">Experience date: <span className="font-medium text-ink">{dateLabel(experienceChoice.day)}</span> · {experienceChoice.guests} {experienceChoice.guests === 1 ? 'participant' : 'participants'}</p>}
+      </section>
+
+      <section className="receipt-section px-5 py-5 sm:px-8" aria-labelledby="receipt-price-title">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-semibold tracking-[.16em] text-muted uppercase">Price</p><h2 id="receipt-price-title" className="mt-1 text-lg font-semibold tracking-tight text-accent">Your price summary</h2><p className="mt-1 text-xs text-muted">Final total recorded at checkout.</p></div><p className="text-xs text-muted">{timestamp(payment.at)}</p></div>
+        <div className="overflow-hidden rounded-xl border border-line">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-icon/60 px-4 py-4 sm:px-5"><div><p className="font-semibold">{payment.status === 'Refunded' ? 'Refund total' : 'Total paid'}</p><p className="mt-0.5 text-xs text-muted">{payment.status === 'Succeeded' ? 'Payment completed' : payment.status}</p></div><p className="text-xl font-semibold tabular-nums text-accent">{amount(payment.total)}</p></div>
+          <dl className="space-y-3 px-4 py-4 text-sm sm:px-5">
+            <div className="flex justify-between gap-4"><dt className="text-muted">{property && experience ? 'Stay and experience subtotal' : property ? `Stay${stay ? ` · ${nightsBetween(stay.start, stay.end)} ${nightsBetween(stay.start, stay.end) === 1 ? 'night' : 'nights'}` : ''}` : experience ? 'Experience tickets' : 'Subtotal'}</dt><dd className="shrink-0 tabular-nums">{amount(priceSubtotal)}</dd></div>
+            {payment.fee !== undefined && <div className="flex justify-between gap-4"><dt className="text-muted">Service fee</dt><dd className="shrink-0 tabular-nums">{amount(payment.fee)}</dd></div>}
+            <div className="flex justify-between gap-4 border-t border-line pt-3 font-semibold"><dt>{payment.status === 'Refunded' ? 'Refund amount' : 'Total'}</dt><dd className="shrink-0 tabular-nums">{amount(payment.total)}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section className="receipt-section grid gap-x-8 gap-y-7 border-t border-line px-5 py-6 text-sm sm:grid-cols-2 sm:px-8">
+        <div><h2 className="font-semibold text-accent">Payment information</h2><dl className="mt-2 space-y-1.5 text-muted"><div className="flex justify-between gap-3"><dt>Status</dt><dd className="text-right font-medium text-ink">{payment.status}</dd></div><div className="flex justify-between gap-3"><dt>Payment method</dt><dd className="text-right font-medium text-ink">Credit or debit card · preview</dd></div><div className="flex justify-between gap-3"><dt>Currency</dt><dd className="text-right font-medium text-ink">{payment.currency}</dd></div></dl></div>
+        <div><h2 className="font-semibold text-accent">Currency & exchange rate information</h2><p className="mt-2 leading-relaxed text-muted">Amounts are shown in {payment.currency} as recorded at checkout. Your card issuer may apply its own exchange rate or foreign transaction fee.</p></div>
+        <div className="sm:col-span-2"><h2 className="font-semibold text-accent">Additional information</h2><p className="mt-2 leading-relaxed text-muted">Keep this receipt with your booking details. For help with this payment, contact your host or report a problem from the booking page.</p><p className="mt-2 text-xs text-muted">Air Visitor · Southern Province, Sri Lanka</p></div>
+      </section>
+      <footer className="receipt-no-print flex flex-wrap gap-2 border-t border-line bg-white px-5 py-4 sm:px-8">
         {payment.bookingId && <Link className={linkButton} to={`/bookings/${payment.bookingId}`}>View booking</Link>}
         {payment.checkoutId && (payment.status === 'Pending' || payment.status === 'Failed') && <Link className={linkButton} to={`/checkout/${payment.checkoutId}`}>Return to checkout</Link>}
         {payment.refundOf && <Link className={linkButton} to={`/payments/${payment.refundOf}`}>Original payment</Link>}
-      </div>
-    </section>
+      </footer>
+    </article>
   </TravelerPage>
 }
 

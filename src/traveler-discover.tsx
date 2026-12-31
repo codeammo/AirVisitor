@@ -108,6 +108,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   const [filterOpen, setFilterOpen] = useState(false)
   const [minPriceDraft, setMinPriceDraft] = useState('')
   const [priceDraft, setPriceDraft] = useState('')
+  const [placeTypeDraft, setPlaceTypeDraft] = useState('')
   const [districtDraft, setDistrictDraft] = useState('')
   const [guestDraft, setGuestDraft] = useState('')
   const [amenitiesDraft, setAmenitiesDraft] = useState<string[]>([])
@@ -122,11 +123,13 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   const guests = Math.min(6, Math.max(1, Math.floor(Number(params.get('guests')) || 1)))
   const minimum = Number(params.get('min')) || 0
   const ceiling = Number(params.get('max')) || Infinity
+  const placeType = params.get('placeType') ?? ''
   const selectedAmenities = (params.get('amenities') ?? '').split(',').filter(Boolean)
   const query = saved ? '' : (params.get('q') ?? '').trim().toLowerCase().replace(/,?\s+sri lanka$/, '')
   const outside = (district && !districts.some((name) => name === district)) || (query && !properties.some((property) => labelMatch(property, query)))
   const filtered = outside ? [] : properties.flatMap((property) => {
-    if ((saved && !wishlist.includes(property.id)) || (district && property.district !== district) || !labelMatch(property, query) || (selectedAmenities.length && !selectedAmenities.every((item) => property.amenities.some((amenity) => amenity.toLowerCase() === item.toLowerCase())))) return []
+    const matchesPlaceType = !placeType || (placeType === 'Entire Property' ? Boolean(property.whole) : property.rooms.some((room) => room.type === placeType))
+    if ((saved && !wishlist.includes(property.id)) || (district && property.district !== district) || !labelMatch(property, query) || !matchesPlaceType || (selectedAmenities.length && !selectedAmenities.every((item) => property.amenities.some((amenity) => amenity.toLowerCase() === item.toLowerCase())))) return []
     const offer = offers(property, type, guests, start, end, trips)[0]
     return offer && offer.usd >= minimum && offer.usd <= ceiling ? [{ property, usd: offer.usd }] : []
   })
@@ -158,6 +161,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   function openFilters() {
     setMinPriceDraft(params.get('min') ?? '')
     setPriceDraft(params.get('max') ?? '')
+    setPlaceTypeDraft(params.get('placeType') ?? '')
     setDistrictDraft(params.get('district') ?? '')
     setGuestDraft(params.get('guests') ?? '')
     setAmenitiesDraft((params.get('amenities') ?? '').split(',').filter(Boolean))
@@ -166,7 +170,7 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const next = new URLSearchParams(params)
-    for (const [key, value] of [['min', minPriceDraft], ['max', priceDraft], ['district', districtDraft], ['guests', guestDraft], ['amenities', amenitiesDraft.join(',')]]) {
+    for (const [key, value] of [['min', minPriceDraft], ['max', priceDraft], ['placeType', placeTypeDraft], ['district', districtDraft], ['guests', guestDraft], ['amenities', amenitiesDraft.join(',')]]) {
       if (value) next.set(key, value)
       else next.delete(key)
     }
@@ -175,10 +179,11 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
   }
   function clearFilters() {
     const next = new URLSearchParams(params)
-    for (const key of ['min', 'max', 'district', 'guests', 'amenities']) next.delete(key)
+    for (const key of ['min', 'max', 'placeType', 'district', 'guests', 'amenities']) next.delete(key)
     setParams(next, { replace: true, preventScrollReset: true })
     setMinPriceDraft('')
     setPriceDraft('')
+    setPlaceTypeDraft('')
     setDistrictDraft('')
     setGuestDraft('')
     setAmenitiesDraft([])
@@ -215,16 +220,39 @@ export function Discover({ map = false, saved = false }: { map?: boolean; saved?
       </div>
       </div>
       {!experienceView && <div ref={filterRoot} className="relative mb-2 shrink-0 self-end lg:absolute lg:right-0 lg:mb-0 lg:self-auto">
-        <Button ref={filterButton} variant="secondary" aria-haspopup="dialog" aria-expanded={filterOpen} aria-controls={filterOpen ? 'discover-filters' : undefined} className="!rounded-xl !px-2.5 sm:!px-4" onClick={() => filterOpen ? setFilterOpen(false) : openFilters()}><Icon name="sliders" className="size-4" />Filters{(params.has('min') || params.has('max') || params.has('district') || params.has('guests') || params.has('amenities')) && <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent">{[params.has('min') || params.has('max'), params.has('district'), params.has('guests'), params.has('amenities')].filter(Boolean).length}</span>}</Button>
-        {filterOpen && <div id="discover-filters" role="dialog" aria-label="Stay filters" className="absolute top-full right-0 z-30 mt-2 max-h-[min(80vh,42rem)] w-[min(22rem,calc(100vw-2.5rem))] overflow-y-auto rounded-2xl border border-line bg-white p-4 shadow-xl sm:p-5">
-          <form className="space-y-4" onSubmit={applyFilters}>
-            <div className="flex items-center justify-between"><h2 className="text-base font-bold">Filters</h2><button type="button" aria-label="Close filters" className="grid size-9 place-items-center rounded-full text-muted hover:bg-icon hover:text-ink" onClick={() => setFilterOpen(false)}><Icon name="close" className="size-4" /></button></div>
-            <Field id="filter-district" label="District"><select id="filter-district" className={`${selectStyle} w-full`} value={districtDraft} onChange={(event) => setDistrictDraft(event.target.value)}><option value="">Any district</option>{districts.map((item) => <option key={item}>{item}</option>)}</select></Field>
-            <Field id="filter-guests" label="Guests"><Input id="filter-guests" type="number" min={1} max={6} step={1} placeholder="Any number" value={guestDraft} onChange={(event) => setGuestDraft(event.target.value)} /></Field>
-            <fieldset className="space-y-2"><legend className="text-sm font-bold">Price per night</legend><div className="grid grid-cols-2 gap-3"><Field id="filter-min-price" label="Minimum"><Input id="filter-min-price" type="number" min="0" step="1" placeholder="No minimum" value={minPriceDraft} onChange={(event) => setMinPriceDraft(event.target.value)} /></Field><Field id="filter-max-price" label="Maximum"><Input id="filter-max-price" type="number" min="0" step="1" placeholder="No maximum" value={priceDraft} onChange={(event) => setPriceDraft(event.target.value)} /></Field></div></fieldset>
-            <fieldset><legend className="mb-2 text-sm font-bold">Amenities</legend><div className="grid grid-cols-2 gap-2">{['Wi-Fi', 'Pool', 'Kitchen', 'Air conditioning', 'Free parking', 'Beach access'].map((item) => <label key={item} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-1 text-xs text-ink"><input type="checkbox" className="size-4 accent-accent" checked={amenitiesDraft.includes(item)} onChange={() => setAmenitiesDraft((current) => current.includes(item) ? current.filter((amenity) => amenity !== item) : [...current, item])} />{item}</label>)}</div></fieldset>
-            <div className="flex items-center justify-between gap-2 border-t border-line pt-3"><Button type="button" variant="quiet" onClick={clearFilters}>Clear all</Button><Button type="submit">Show stays</Button></div>
-          </form>
+        <Button ref={filterButton} variant="secondary" aria-haspopup="dialog" aria-expanded={filterOpen} aria-controls={filterOpen ? 'discover-filters' : undefined} className="!rounded-xl !px-2.5 sm:!px-4" onClick={() => filterOpen ? setFilterOpen(false) : openFilters()}><Icon name="sliders" className="size-4" />Filters{(params.has('min') || params.has('max') || params.has('placeType') || params.has('district') || params.has('guests') || params.has('amenities')) && <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent">{[params.has('min') || params.has('max'), params.has('placeType'), params.has('district'), params.has('guests'), params.has('amenities')].filter(Boolean).length}</span>}</Button>
+        {filterOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-ink/40 p-3 backdrop-blur-[2px] sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setFilterOpen(false) }}>
+          <section id="discover-filters" role="dialog" aria-modal="true" aria-labelledby="discover-filters-title" className="filter-dialog flex h-[min(88dvh,54rem)] w-full max-w-[44rem] flex-col overflow-hidden rounded-[26px] border border-line bg-white shadow-2xl">
+            <header className="relative flex h-[68px] shrink-0 items-center justify-center border-b border-line px-14"><h2 id="discover-filters-title" className="text-lg font-semibold tracking-tight text-accent">Filters</h2><button type="button" aria-label="Close filters" className="absolute right-3 grid size-10 place-items-center rounded-full text-muted transition hover:bg-icon hover:text-ink" onClick={() => setFilterOpen(false)} autoFocus><Icon name="close" className="size-5" /></button></header>
+            <form className="flex min-h-0 flex-1 flex-col" onSubmit={applyFilters}>
+              <div className="filter-dialog-scroll min-h-0 flex-1 overflow-y-auto px-5 sm:px-7">
+                {(placeTypeDraft || districtDraft || guestDraft || minPriceDraft || priceDraft || amenitiesDraft.length > 0) && <section className="border-b border-line py-5" aria-labelledby="filter-selected-title"><h3 id="filter-selected-title" className="mb-3 text-lg font-semibold tracking-tight">Selected</h3><div className="flex flex-wrap gap-2">
+                  {placeTypeDraft && <button type="button" onClick={() => setPlaceTypeDraft('')} className="filter-chip">{placeTypeDraft}<Icon name="close" className="size-3.5" /></button>}
+                  {districtDraft && <button type="button" onClick={() => setDistrictDraft('')} className="filter-chip">{districtDraft}<Icon name="close" className="size-3.5" /></button>}
+                  {guestDraft && <button type="button" onClick={() => setGuestDraft('')} className="filter-chip">{guestDraft} {Number(guestDraft) === 1 ? 'guest' : 'guests'}<Icon name="close" className="size-3.5" /></button>}
+                  {(minPriceDraft || priceDraft) && <button type="button" onClick={() => { setMinPriceDraft(''); setPriceDraft('') }} className="filter-chip">Nightly price · {minPriceDraft || 'Any'} – {priceDraft || 'Any'}<Icon name="close" className="size-3.5" /></button>}
+                  {amenitiesDraft.map((item) => <button key={item} type="button" onClick={() => setAmenitiesDraft((current) => current.filter((amenity) => amenity !== item))} className="filter-chip">{item}<Icon name="close" className="size-3.5" /></button>)}
+                </div></section>}
+                <section className="border-b border-line py-5" aria-labelledby="recommended-filters-title"><h3 id="recommended-filters-title" className="mb-4 text-lg font-semibold tracking-tight">Recommended for you</h3><div className="grid grid-cols-3 gap-3 sm:gap-4">
+                  {[{ name: 'Wi-Fi', icon: 'compass' as const }, { name: 'Pool', icon: 'pool' as const }, { name: 'Air conditioning', icon: 'sun' as const }].map(({ name, icon }) => { const active = amenitiesDraft.includes(name); return <button key={name} type="button" aria-pressed={active} onClick={() => setAmenitiesDraft((current) => active ? current.filter((item) => item !== name) : [...current, name])} className={`filter-recommendation ${active ? 'is-selected' : ''}`}><span className="filter-recommendation-icon"><Icon name={icon} className="size-7" /></span><span className="text-sm font-medium">{name}</span></button> })}
+                </div></section>
+                <section className="border-b border-line py-5" aria-labelledby="filter-type-title"><h3 id="filter-type-title" className="mb-4 text-lg font-semibold tracking-tight">Type of place</h3><div className="filter-segmented" role="group" aria-label="Type of place">
+                  {[['', 'Any'], ['Entire Property', 'Entire property'], ['Private Room', 'Private room'], ['Shared Room', 'Shared room']].map(([value, label]) => <button key={value || 'any'} type="button" aria-pressed={placeTypeDraft === value} onClick={() => setPlaceTypeDraft(value)} className={`filter-segment ${placeTypeDraft === value ? 'is-selected' : ''}`}>{label}</button>)}
+                </div></section>
+                <section className="border-b border-line py-5" aria-labelledby="filter-price-title"><h3 id="filter-price-title" className="mb-2 text-lg font-semibold tracking-tight">Price per night</h3><p className="text-sm text-muted">Nightly prices before taxes and fees</p>
+                  <div className="filter-price-chart" aria-hidden="true">{[5,8,12,18,26,34,47,63,80,57,43,51,68,73,59,46,38,50,42,32,27,36,23,19,28,18,24,14,20,12,16,9].map((height, index) => <span key={index} style={{ height: `${height}%` }} />)}</div>
+                  <div className="filter-price-slider" style={{ background: `linear-gradient(to right, var(--color-line) 0%, var(--color-accent) ${Math.min(100, Math.max(0, Number(minPriceDraft || 0) / 3))}%, var(--color-accent) ${Math.min(100, Math.max(0, Number(priceDraft || 300) / 3))}%, var(--color-line) 100%)` }}>
+                    <input aria-label="Minimum nightly price slider" type="range" min="0" max="300" step="1" value={Math.min(300, Number(minPriceDraft || 0))} onChange={(event) => setMinPriceDraft(String(Math.min(Number(event.target.value), Number(priceDraft || 300))))} />
+                    <input aria-label="Maximum nightly price slider" type="range" min="0" max="300" step="1" value={Math.min(300, Number(priceDraft || 300))} onChange={(event) => setPriceDraft(String(Math.max(Number(event.target.value), Number(minPriceDraft || 0))))} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3"><Field id="filter-min-price" label="Minimum"><Input id="filter-min-price" type="number" min="0" step="1" placeholder="No minimum" value={minPriceDraft} onChange={(event) => setMinPriceDraft(event.target.value)} /></Field><Field id="filter-max-price" label="Maximum"><Input id="filter-max-price" type="number" min="0" step="1" placeholder="No maximum" value={priceDraft} onChange={(event) => setPriceDraft(event.target.value)} /></Field></div>
+                </section>
+                <section className="border-b border-line py-5" aria-labelledby="filter-details-title"><h3 id="filter-details-title" className="mb-4 text-lg font-semibold tracking-tight">More options</h3><div className="grid gap-4 sm:grid-cols-2"><Field id="filter-district" label="District"><select id="filter-district" className={`${selectStyle} w-full`} value={districtDraft} onChange={(event) => setDistrictDraft(event.target.value)}><option value="">Any district</option>{districts.map((item) => <option key={item}>{item}</option>)}</select></Field><Field id="filter-guests" label="Guests"><Input id="filter-guests" type="number" min={1} max={6} step={1} placeholder="Any number" value={guestDraft} onChange={(event) => setGuestDraft(event.target.value)} /></Field></div></section>
+                <section className="py-5" aria-labelledby="filter-amenities-title"><h3 id="filter-amenities-title" className="mb-4 text-lg font-semibold tracking-tight">Amenities</h3><div className="flex flex-wrap gap-2">{['Wi-Fi', 'Pool', 'Kitchen', 'Air conditioning', 'Free parking', 'Beach access'].map((item) => { const active = amenitiesDraft.includes(item); return <label key={item} className={`filter-amenity ${active ? 'is-selected' : ''}`}><input type="checkbox" className="size-4 accent-accent" checked={active} onChange={() => setAmenitiesDraft((current) => active ? current.filter((amenity) => amenity !== item) : [...current, item])} />{item}</label> })}</div></section>
+              </div>
+              <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-white px-5 py-4 sm:px-7"><Button type="button" variant="quiet" className="!px-2 underline underline-offset-4" onClick={clearFilters}>Clear all</Button><Button type="submit" className="!rounded-xl">Show {filtered.length} {filtered.length === 1 ? 'stay' : 'stays'}</Button></footer>
+            </form>
+          </section>
         </div>}
       </div>}
     </div>}

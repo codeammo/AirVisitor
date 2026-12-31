@@ -534,3 +534,55 @@ dialog[open] {
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .receipt-print-area,
+  .receipt-print-area * { visibility: visible !important; }
+  .receipt-print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .receipt-no-print { display: none !important; }
+  .receipt-section { break-inside: avoid; }
+}
+
+.filter-dialog-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-accent) 35%, transparent) transparent; }
+.filter-chip { display: inline-flex; min-height: 38px; align-items: center; gap: 8px; border: 1px solid var(--color-accent); border-radius: 999px; background: var(--color-icon); padding: 0 13px; color: var(--color-accent); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 160ms ease, transform 160ms ease; }
+.filter-chip:hover { background: color-mix(in srgb, var(--color-accent) 10%, white); }
+.filter-recommendation { display: grid; justify-items: center; gap: 9px; border-radius: 14px; color: var(--color-ink); cursor: pointer; padding: 3px; transition: color 160ms ease, transform 160ms ease; }
+.filter-recommendation:hover { color: var(--color-accent); transform: translateY(-2px); }
+.filter-recommendation-icon { display: grid; width: 100%; aspect-ratio: 1.15; place-items: center; border: 1px solid var(--color-line); border-radius: 15px; background: white; color: var(--color-accent); transition: border-color 160ms ease, background-color 160ms ease; }
+.filter-recommendation.is-selected .filter-recommendation-icon { border-color: var(--color-accent); background: var(--color-icon); }
+.filter-segmented { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; border: 1px solid var(--color-line); border-radius: 17px; background: white; padding: 5px; }
+.filter-segment { min-height: 48px; border-right: 1px solid var(--color-line); border-radius: 12px; padding: 5px 8px; color: var(--color-ink); font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background-color 160ms ease, box-shadow 160ms ease, color 160ms ease; }
+.filter-segment:last-child { border-right-color: transparent; }
+.filter-segment:hover { color: var(--color-accent); }
+.filter-segment.is-selected { border: 1.5px solid var(--color-accent); background: var(--color-icon); color: var(--color-accent); box-shadow: 0 1px 4px #0000000d; }
+.filter-price-chart { display: flex; height: 62px; align-items: end; justify-content: center; gap: 5px; margin: 20px 7px 0; border-bottom: 1px solid var(--color-accent); padding: 0 3px; }
+.filter-price-chart span { flex: 1; max-width: 12px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--color-accent) 78%, white); }
+.filter-price-slider { position: relative; height: 30px; margin: -2px 16px 0; border-radius: 99px; background: var(--color-accent); }
+.filter-price-slider input[type='range'] { position: absolute; inset: 0; width: 100%; height: 30px; margin: 0; appearance: none; background: transparent; pointer-events: none; }
+.filter-price-slider input[type='range']::-webkit-slider-runnable-track { height: 3px; background: transparent; }
+.filter-price-slider input[type='range']::-moz-range-track { height: 3px; background: transparent; }
+.filter-price-slider input[type='range']::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; appearance: none; border: 1px solid var(--color-line); border-radius: 50%; background: white; box-shadow: 0 2px 8px #0000001a; cursor: grab; pointer-events: auto; }
+.filter-price-slider input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border: 1px solid var(--color-line); border-radius: 50%; background: white; box-shadow: 0 2px 8px #0000001a; cursor: grab; pointer-events: auto; }
+.filter-price-slider input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.filter-amenity { display: inline-flex; min-height: 42px; align-items: center; gap: 9px; border: 1px solid var(--color-line); border-radius: 999px; background: white; padding: 0 13px; color: var(--color-ink); font-size: 13px; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
+.filter-amenity:hover { border-color: var(--color-accent); }
+.filter-amenity.is-selected { border-color: var(--color-accent); background: var(--color-icon); color: var(--color-accent); }
+@media (max-width: 480px) {
+  .filter-dialog { border-radius: 22px; }
+  .filter-segment { min-height: 44px; padding-inline: 3px; font-size: 11px; }
+  .filter-price-chart { gap: 3px; }
+}
