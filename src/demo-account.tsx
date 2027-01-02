@@ -179,11 +179,13 @@ function useDemoState() {
 
   function review(outcome: Outcome, kind = 'NIC') {
     const email = activeEmail
-    const subject = accounts.find((entry) => entry.email === email)
+    const subject = accounts.find((entry) => entry.email === email) ?? (remoteAccount?.email === email ? remoteAccount : undefined)
     if (!subject || !canStartVerification(subject.verification) || (outcome !== 'Under manual review' && outcome !== 'Verified' && outcome !== 'Rejected')) return false
     setAccounts((items) => items.map((entry) => entry.email === email ? { ...entry, verification: 'Checking' } : entry))
+    setRemoteAccount((entry) => entry?.email === email ? { ...entry, verification: 'Checking' } : entry)
     window.setTimeout(() => {
       setAccounts((items) => items.map((entry) => entry.email === email ? { ...entry, verification: outcome, reviewCase: { kind, flag: outcome === 'Under manual review' ? 'Escalated from identity check' : 'Identity check', match: outcome === 'Verified' ? 'Match' : outcome === 'Rejected' ? 'No match' : 'Inconclusive', at: Date.now() } } : entry))
+      setRemoteAccount((entry) => entry?.email === email ? { ...entry, verification: outcome, reviewCase: { kind, flag: outcome === 'Under manual review' ? 'Escalated from identity check' : 'Identity check', match: outcome === 'Verified' ? 'Match' : outcome === 'Rejected' ? 'No match' : 'Inconclusive', at: Date.now() } } : entry)
       record('Verification submitted', `${kind} · ${outcome}`, false, email)
     }, 1100)
     return true

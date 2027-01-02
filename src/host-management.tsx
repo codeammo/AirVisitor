@@ -5,7 +5,7 @@ import ErrorPage from './error-page'
 import { ExperienceActions } from './experience-actions'
 import { unitRows, type HostListing } from './host-data'
 import { exportCalendar, permissions, type Invitation, type Permission } from './host-operations'
-import { dateKey, dateLabel, linkedSelection } from './traveler-data'
+import { dateKey, dateLabel, linkedSelection, money } from './traveler-data'
 import { linkButton, StayPhoto, TravelIcon } from './traveler-discover'
 import { actions, detailText, formValue, panel, primaryLink, sectionTitle, timestamp, TravelerPage } from './traveler-shell'
 import { useTraveler } from './traveler-state'
@@ -160,14 +160,13 @@ export function CalendarSyncSettings({ listing }: { listing: HostListing }) {
 export function HostExperiences() {
   const traveler = useTraveler()
   const { currency, mode } = useDemo()
-  const navigate = useNavigate()
   const [filter, setFilter] = useState('All')
   const items = traveler.hostExperiences.filter((item) => filter === 'All' || item.status === filter)
   return <WorkspacePage title="Manage experiences" description="Create and publish local activities in Galle, Matara, and Hambantota.">
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences">{['All', 'Draft', 'Published', 'Hidden', 'Archived'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div><Button disabled={mode !== 'Host'} onClick={() => navigate('/workspace/experiences/new')}>Create experience <Icon name="arrow" className="size-4" /></Button></div>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4"><div className={actions} aria-label="Filter experiences">{['All', 'Draft', 'Published', 'Hidden', 'Archived'].map((item) => <Button key={item} variant={filter === item ? 'primary' : 'secondary'} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</Button>)}</div>{mode === 'Host' && <Link to="/workspace/experiences/new" target="_blank" rel="noopener noreferrer" className={primaryLink}>Create experience <Icon name="arrow" className="size-4" /></Link>}</div>
     {items.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="group relative min-w-0">
       <div className="relative rounded-2xl bg-icon"><Link to={`/workspace/experiences/${item.id}/view`} aria-label={`View ${item.title || 'experience'}`} className="block"><StayPhoto key={item.photo.src} photo={item.photo} className="aspect-[2/1] rounded-2xl" /></Link><div className="absolute top-2 left-2"><StatusBadge status={item.status} /></div><div className="absolute top-2 right-2"><ExperienceActions item={item} /></div></div>
-      <div className="min-w-0 pt-3"><p className="text-sm text-muted">{item.kind} · {item.town}</p><h2 className="mt-1 text-sm font-bold">{item.title || 'Untitled experience'}</h2><Link to={`/workspace/experiences/${item.id}/view`} className="mt-1 inline-flex text-sm underline underline-offset-2">View experience</Link></div>
+      <div className="min-w-0 pt-3"><p className="text-sm text-muted">{item.kind} · {item.town}</p><h2 className="mt-1 text-sm font-bold">{item.title || 'Untitled experience'}</h2><p className="mt-1 text-sm text-muted">{item.ticketing === 'free' ? 'Free experience' : `${money(item.usd, currency)} per ticket`}</p><Link to={`/workspace/experiences/${item.id}/view`} className="mt-1 inline-flex text-sm underline underline-offset-2">View experience</Link></div>
     </article>)}</div> : <EmptyState title="No experiences in this view">Create an experience or choose another status.</EmptyState>}
   </WorkspacePage>
 }

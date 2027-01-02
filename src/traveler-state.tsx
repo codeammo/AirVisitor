@@ -20,10 +20,10 @@ type Notice = { id: string; owner: string; title: string; text: string; to: stri
 type Message = { id: string; owner: string; propertyId: string; from: 'you' | 'host'; text: string; at: number; requestId?: string }
 type Review = { tripId: string; propertyId: string; name: string; rating: string; text: string }
 export type CaseStatus = 'Open' | 'In review' | 'Resolved'
-type Dispute = { bookingId: string; text: string; status: CaseStatus; at: number; notes: { text: string; at: number }[] }
+type Dispute = { bookingId: string; category: string; text: string; attachments: string[]; status: CaseStatus; at: number; notes: { text: string; at: number }[] }
 type ListingReport = { id: string; propertyId: string; owner: string; reason: string; at: number }
-type ExperienceInput = Omit<(typeof seedExperiences)[number], 'id' | 'host'> & { status: 'Draft' | 'Published' | 'Hidden' | 'Archived' | 'Removed' }
-export type ManagedExperience = (typeof seedExperiences)[number] & { owner: string; status: ExperienceInput['status']; working?: ExperienceInput }
+type ExperienceInput = Omit<(typeof seedExperiences)[number], 'id' | 'host' | 'max'> & { max: number | null; status: 'Draft' | 'Published' | 'Hidden' | 'Archived' | 'Removed' }
+export type ManagedExperience = Omit<(typeof seedExperiences)[number], 'max'> & { max: number | null; owner: string; status: ExperienceInput['status']; working?: ExperienceInput }
 const key = () => crypto.randomUUID()
 const bookingsPath = '/workspace/trips'
 const bookingPath = (id: string) => `/bookings/${id}`
@@ -72,7 +72,7 @@ function useTravelerState() {
   const [conversations, setConversations] = useState<Record<string, string[]>>({})
   const [reviews, setReviews] = useState<Review[]>([])
   const [disputes, setDisputes] = useState<Dispute[]>(() => [
-    { bookingId: 'demo-payout-queued', text: 'The parking instructions didn’t match the listing. I’d like help clarifying what was included.', status: 'Open', at: Date.now() - 14400000, notes: [] },
+    { bookingId: 'demo-payout-queued', category: 'Property not as described', text: 'The parking instructions didn’t match the listing. I’d like help clarifying what was included.', attachments: [], status: 'Open', at: Date.now() - 14400000, notes: [] },
   ])
   const [reports, setReports] = useState<ListingReport[]>(() => [
     { id: 'seed-report', propertyId: sharedPropertyId, owner: 'leah@airvisitor.example', reason: 'Beach access description may be out of date.', at: Date.now() - 3600000 },
@@ -253,7 +253,7 @@ function useTravelerState() {
     const old = experienceById(id)
     if (!account || account.verification !== 'Verified' || mode !== 'Host' || (id && (!old || old.owner !== owner))) return 'No permission to manage this experience.'
     if (id && moderatedExperiences[id]) return 'This experience was removed by an administrator and cannot be edited or republished.'
-    if (input.status === 'Published' && (!input.title.trim() || !input.town.trim() || !input.duration.trim() || !input.description.trim() || !allowedDistrict(input.district) || !Number.isFinite(input.usd) || input.usd <= 0 || input.usd > 100000 || !Number.isInteger(input.max) || input.max < 1 || input.max > 30)) return 'Complete the experience details and enter a valid price and participant limit.'
+    if (input.status === 'Published' && (!input.title.trim() || !input.town.trim() || !input.duration.trim() || !input.description.trim() || !allowedDistrict(input.district) || !['free', 'paid'].includes(input.ticketing) || !Number.isFinite(input.usd) || (input.ticketing === 'paid' && input.usd <= 0) || input.usd > 100000 || (input.max !== null && (!Number.isInteger(input.max) || input.max < 1 || input.max > 30)))) return 'Complete the experience details and enter a valid ticket price and participant limit.'
     const next = { ...input, id: id ?? key(), host: old?.host ?? account.name, owner }
     const saved: ManagedExperience = old?.status === 'Published' && input.status === 'Draft' ? { ...old, working: input } : { ...next, working: undefined }
     setExperiences((items) => old ? items.map((item) => item.id === id ? saved : item) : [saved, ...items])
@@ -312,8 +312,17 @@ function useTravelerState() {
   function validExperience(choice: ExperienceChoice, stay?: StaySelection) {
     const item = publicExperiences.find((entry) => entry.id === choice.experienceId)
     const linked = choice.tripId ? reservations.find((trip) => trip.id === choice.tripId && trip.owner === owner && !trip.cancelled) : stay
-    return Boolean(item && !experienceBlocks[item.id]?.includes(choice.day) && choice.day >= dateKey() && nightsBetween(dateKey(), choice.day) + (choice.day === dateKey() ? 1 : 0) > 0 && Number.isInteger(choice.guests) && choice.guests >= 1 && choice.guests <= item.max &&
+    return Boolean(item && !experienceBlocks[item.id]?.includes(choice.day) && choice.day >= dateKey() && nightsBetween(dateKey(), choice.day) + (choice.day === dateKey() ? 1 : 0) > 0 && Number.isInteger(choice.guests) && choice.guests >= 1 && (item.max === null || choice.guests <= item.max) &&
       (!(stay || choice.tripId) || (linked && choice.day >= linked.start && choice.day <= linked.end && choice.guests <= linked.guests)))
+  }
+  function reserveFreeExperience(choice: ExperienceChoice, currency: Currency) {
+    const item = publicExperiences.find((entry) => entry.id === choice.experienceId)
+    if (account?.verification !== 'Verified' || item?.ticketing !== 'free' || !validExperience(choice)) return false
+    const id = key()
+    setActivities((items) => [...items, { ...choice, id, owner, total: 0, currency }])
+    record('Free experience reserved', item.title)
+    notify('Spot reserved', `Your place for ${item.title} is confirmed.`, bookingsPath)
+    return true
   }
   function attachExperience(id: string, experience?: ExperienceChoice) {
     const draft = drafts.find((entry) => entry.id === id && entry.owner === owner)
@@ -428,11 +437,11 @@ function useTravelerState() {
     notify('Booking cancelled', refund ? 'Your refund appears in Payments.' : 'This stay was cancelled outside the full refund window.', bookingPath(id))
     return true
   }
-  function reportProblem(id: string, text: string) {
+  function reportProblem(id: string, category: string, text: string, attachments: string[] = []) {
     const trip = reservations.find((item) => item.id === id && item.owner === owner)
-    if (!trip || !text.trim()) return
+    if (!trip || !category.trim() || !text.trim()) return
     const old = disputes.find((item) => item.bookingId === id)
-    const next: Dispute = { bookingId: id, text: text.trim(), status: old?.status ?? 'Open', at: old?.at ?? Date.now(), notes: old?.notes ?? [] }
+    const next: Dispute = { bookingId: id, category: category.trim(), text: text.trim(), attachments: [...attachments], status: old?.status ?? 'Open', at: old?.at ?? Date.now(), notes: old?.notes ?? [] }
     setDisputes((items) => old ? items.map((item) => item.bookingId === id ? next : item) : [next, ...items])
     record(old ? 'Dispute updated' : 'Dispute opened', propertyById(trip.propertyId)?.name ?? id)
     notify('Problem reported', 'Your report has been submitted.', bookingPath(id))
@@ -502,7 +511,7 @@ function useTravelerState() {
     catalog, published, propertyById, managed, can, saveListing, removeListing, setListingVisibility, editCalendar,
     syncCalendar, sync: Object.fromEntries(Object.entries(sync).filter(([id]) => can(id, 'Full Control'))),
     incomingInvites, outgoingInvites, saveInvite, revokeInvite, respondToInvite, propertyName: (id: string) => listingById(id)?.input.name || 'Untitled property',
-    publicExperiences, experienceById, saveExperience, setExperienceVisibility, experienceBlocks, toggleExperienceDate, hostExperiences: experiences.filter((item) => mode === 'Host' && item.owner === owner),
+    publicExperiences, experienceById, saveExperience, setExperienceVisibility, experienceBlocks, toggleExperienceDate, reserveFreeExperience, hostExperiences: experiences.filter((item) => mode === 'Host' && item.owner === owner),
     payoutTrips: reservations.filter((trip) => can(trip.propertyId, 'Full Control') && !trip.cancelled && trip.total > 0),
     payoutInfo: (trip: Trip) => payoutSummary(trip, payoutRecords[trip.id]),
     payoutDestination: payoutDestinations[owner], savePayoutDestination, retryPayout,

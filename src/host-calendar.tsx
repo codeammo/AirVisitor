@@ -156,6 +156,6 @@ export function HostCalendar() {
         <Link className={linkButton} to={mode === 'Host' ? '/workspace/listings' : '/workspace/properties'}>View properties</Link>
       </div>
       {tab === 'sync' ? <CalendarSyncSettings listing={active} /> : <CalendarGrid key={active.id} listing={active} />}
-    </> : tab === 'sync' ? <EmptyState title="No published properties">Publish a listing to try calendar sync.</EmptyState> : <><EmptyState title="No properties on your calendar">Active listings and drafts appear here when you have access to them.</EmptyState>{mode === 'Host' && <Link className={`${primaryLink} mt-4`} to={newListingPath}>Create a listing</Link>}</>}
+    </> : tab === 'sync' ? <EmptyState title="No published properties">Publish a listing to try calendar sync.</EmptyState> : <><EmptyState title="No properties on your calendar">Active listings and drafts appear here when you have access to them.</EmptyState>{mode === 'Host' && <Link className={`${primaryLink} mt-4`} to={newListingPath} target="_blank" rel="noopener noreferrer">Create a listing</Link>}</>}
   </TravelerPage>
 }

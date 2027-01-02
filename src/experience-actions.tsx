@@ -21,7 +21,7 @@ export function ExperienceActions({ item, detail = false }: { item: ManagedExper
   }, [open])
   return <>
     <div className="flex items-center gap-1.5 text-ink">
-      {item.status !== 'Removed' && <><Link to={`/workspace/experiences/${item.id}/edit`} aria-label="Edit experience" title="Edit experience" className={`${iconAction} listing-flow-action listing-edit-action border-accent bg-accent`}><Icon name="pencil" /></Link>
+      {item.status !== 'Removed' && <><Link to={`/workspace/experiences/${item.id}/edit`} target="_blank" rel="noopener noreferrer" aria-label="Edit experience" title="Edit experience" className={`${iconAction} listing-flow-action listing-edit-action border-accent bg-accent`}><Icon name="pencil" /></Link>
       <Link to={`/workspace/experiences/${item.id}/calendar`} aria-label="Experience calendar" title="Calendar" className={iconAction}><Icon name="calendar" /></Link>
       {!detail && <Link to={`/workspace/experiences/${item.id}/view`} aria-label="View experience" title="View experience" className={iconAction}><Icon name="eye" /></Link>}
       <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>

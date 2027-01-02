@@ -40,6 +40,7 @@ const glyphs = {
   bed: <path d="M3 18V8m18 10v-5a2 2 0 0 0-2-2h-8v5M3 16h18M7 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>,
   bunk: <path d="M4 3v18m16-18v18M4 10h16M4 18h16M4 7h5m3 0h8M4 15h5m3 0h8m-5-5v8"/>,
   compass: <><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></>,
+  printer: <><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-3"/><path d="M7 14h10v7H7zM18 11h.01"/></>,
   message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3a7.5 7.5 0 1 1 13.7-4.5Z"/>,
 }
 
@@ -105,14 +106,14 @@ export function DataTable({ caption, cols, rows }: { caption: string; cols: stri
   </table></div>
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); onClose() }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45">
+    return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); onClose() }} className={`fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 ${className}`}>
     <div className="mb-4 flex items-center justify-between gap-3"><h2 id="dialog-title" className="text-xl font-bold">{title}</h2><Button variant="quiet" className="w-11 shrink-0 !px-0" onClick={onClose} aria-label="Close dialog" autoFocus><Icon name="close" /></Button></div>{children}
   </dialog>
 }
